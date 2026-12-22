@@ -1,5 +1,7 @@
 # ACIS Context Lab
 
+[Run the context lab](#quick-start) · [Read scientific limits](#scientific-guardrails) · [Explore the research question](#research-question-for-the-first-vertical-slice)
+
 ACIS Context Lab is a small, reproducible research scaffold for studying animal vocalizations in context.
 
 It is the first, deliberately narrow slice of the Animal Communication Intelligence System (ACIS) vision from the shared design conversation. The project starts with domestic dogs, observable context labels, transparent acoustic features, subject-disjoint evaluation, evidence retrieval, threshold-based uncertainty handling, and a human review loop. The same contracts can now route independent baselines for multiple species without pretending that their acoustic spaces are interchangeable.
