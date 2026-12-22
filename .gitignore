@@ -19,3 +19,9 @@ data/processed/*
 !data/processed/.gitkeep
 *.sqlite3
 *.log
+
+# Real corpora and model files are fetched, never committed.
+data/canine/
+data/models/
+data/raw/
+*.bin

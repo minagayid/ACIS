@@ -1,0 +1,434 @@
+"""Subject-disjoint evaluation on the real canine corpus.
+
+Three ideas keep this honest:
+
+* every fold holds out whole dogs, never clips, because clips from one dog share
+  identity, room, phone and household;
+* every model is compared against the majority-class baseline on the same fold;
+* abstention is reported, because a bark unit that lands far from anything the
+  model saw should say so instead of guessing.
+
+Reported numbers come from real WAV files measured by ``acis.audio`` and from
+pretrained YAMNet embeddings, not from hand-written fixtures.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable
+
+import numpy as np
+
+from acis.dataset.canine import CanineUnit, read_manifest
+from acis.evaluation.metrics import balanced_accuracy, brier_score, macro_f1
+from acis.features.store import load_embeddings, read_feature_records
+from acis.models.linear import RidgeRegression, SoftmaxRegression, spearman_correlation
+
+
+@dataclass(frozen=True)
+class CorpusDataset:
+    segment_ids: list[str]
+    units: list[CanineUnit]
+    dsp: "np.ndarray"
+    dsp_names: list[str]
+    embeddings: "np.ndarray"
+    audioset_scores: "np.ndarray"
+    audioset_names: list[str]
+    embedding_model: str
+
+    def subset(self, indices: "np.ndarray | list[int]") -> "CorpusDataset":
+        index = np.asarray(indices, dtype=int)
+        return CorpusDataset(
+            segment_ids=[self.segment_ids[i] for i in index],
+            units=[self.units[i] for i in index],
+            dsp=self.dsp[index],
+            dsp_names=self.dsp_names,
+            embeddings=self.embeddings[index],
+            audioset_scores=self.audioset_scores[index],
+            audioset_names=self.audioset_names,
+            embedding_model=self.embedding_model,
+        )
+
+
+def load_corpus(manifest_path: str | Path, features_dir: str | Path) -> CorpusDataset:
+    """Join the manifest with measured features and embeddings, keeping only complete rows."""
+
+    units = {unit.segment_id: unit for unit in read_manifest(manifest_path)}
+    records = read_feature_records(Path(features_dir) / "features.jsonl")
+    ids, matrix, scores, meta = load_embeddings(features_dir)
+    ordered_ids: list[str] = []
+    ordered_units: list[CanineUnit] = []
+    dsp_rows: list[list[float]] = []
+    embedding_rows: list[int] = []
+    feature_names: list[str] = []
+    for row, segment_id in enumerate(ids):
+        record = records.get(segment_id)
+        unit = units.get(segment_id)
+        if record is None or unit is None:
+            continue
+        if not feature_names:
+            feature_names = sorted(record.features)
+        ordered_ids.append(segment_id)
+        ordered_units.append(unit)
+        dsp_rows.append([record.features[name] for name in feature_names])
+        embedding_rows.append(row)
+    if not ordered_ids:
+        raise ValueError("no overlapping rows between manifest and feature store")
+    return CorpusDataset(
+        segment_ids=ordered_ids,
+        units=ordered_units,
+        dsp=np.asarray(dsp_rows, dtype=np.float64),
+        dsp_names=feature_names,
+        embeddings=np.asarray(matrix[embedding_rows], dtype=np.float64),
+        audioset_scores=np.asarray(scores[embedding_rows], dtype=np.float64),
+        audioset_names=list(meta.get("class_names", [])),
+        embedding_model=str(meta.get("embedding_model", "unknown")),
+    )
+
+
+def dog_folds(units: Iterable[CanineUnit], *, folds: int = 5) -> list[list[str]]:
+    """Deterministic dog-disjoint folds.
+
+    Dogs are ordered by a hash of their id, so the split does not depend on file
+    order and can be reproduced by anyone reading the code.
+    """
+
+    dogs = sorted({unit.dog_id for unit in units})
+    if len(dogs) < folds:
+        raise ValueError(f"need at least {folds} dogs for {folds} folds, found {len(dogs)}")
+    ranked = sorted(dogs, key=lambda dog: hashlib.sha256(dog.encode("utf-8")).hexdigest())
+    buckets: list[list[str]] = [[] for _ in range(folds)]
+    for index, dog in enumerate(ranked):
+        buckets[index % folds].append(dog)
+    return [sorted(bucket) for bucket in buckets]
+
+
+def _labels_for(units: list[CanineUnit], task: str) -> list[str]:
+    if task == "age_group":
+        return [unit.age_group for unit in units]
+    if task == "breed":
+        return [unit.breed for unit in units]
+    if task == "vocalization_type":
+        # Every clip in this corpus is an annotated bark unit.
+        return ["bark" for _ in units]
+    raise ValueError(f"unknown task: {task}")
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    name: str
+    blocks: tuple[str, ...]
+    description: str
+
+
+MODEL_SPECS = (
+    ModelSpec("majority_baseline", (), "predict the most frequent training label"),
+    ModelSpec("dsp_only", ("dsp",), "26 measured acoustic features"),
+    ModelSpec("audioset_concepts", ("audioset",), "521 AudioSet concept scores (pretrained)"),
+    ModelSpec("yamnet_embedding", ("embedding",), "1024-d YAMNet penultimate embedding (pretrained)"),
+    ModelSpec("fusion", ("dsp", "embedding"), "measured features + YAMNet embedding"),
+)
+
+
+def _block(dataset: CorpusDataset, names: tuple[str, ...]) -> "np.ndarray":
+    blocks = []
+    for name in names:
+        if name == "dsp":
+            blocks.append(dataset.dsp)
+        elif name == "embedding":
+            blocks.append(dataset.embeddings)
+        elif name == "audioset":
+            blocks.append(dataset.audioset_scores)
+        else:  # pragma: no cover - guarded by MODEL_SPECS
+            raise ValueError(f"unknown feature block: {name}")
+    return np.concatenate(blocks, axis=1) if blocks else np.zeros((len(dataset.segment_ids), 0))
+
+
+def _majority(labels: list[str]) -> str:
+    counts: dict[str, int] = {}
+    for label in labels:
+        counts[label] = counts.get(label, 0) + 1
+    return max(counts, key=counts.get)
+
+
+def _summarise(truth: list[str], predicted: list[str], probabilities: "np.ndarray", label_names: list[str], *, threshold: float) -> dict[str, float]:
+    confidence = probabilities.max(axis=1) if probabilities.size else np.zeros(len(truth))
+    abstained = confidence < threshold
+    kept = ~abstained
+    metrics = {
+        "count": len(truth),
+        "accuracy": float(np.mean([a == b for a, b in zip(truth, predicted)])) if truth else 0.0,
+        "macro_f1": macro_f1(truth, predicted, label_names),
+        "balanced_accuracy": balanced_accuracy(truth, predicted, label_names),
+        "abstention_rate": float(abstained.mean()) if len(abstained) else 0.0,
+        "selective_accuracy": float(np.mean([a == b for a, b, keep in zip(truth, predicted, kept) if keep])) if kept.any() else 0.0,
+    }
+    if probabilities.size:
+        rows = [{label: float(probabilities[index, column]) for column, label in enumerate(label_names)} for index in range(len(truth))]
+        metrics["brier_score"] = brier_score(truth, rows)
+    else:
+        metrics["brier_score"] = 0.0
+    per_class: dict[str, float] = {}
+    for label in label_names:
+        total = sum(1 for value in truth if value == label)
+        if total:
+            hits = sum(1 for actual, guess in zip(truth, predicted) if actual == label and guess == label)
+            per_class[label] = round(hits / total, 6)
+    metrics["per_class_recall"] = per_class
+    return {key: (round(value, 6) if isinstance(value, float) else value) for key, value in metrics.items()}
+
+
+def _dog_level(units: list[CanineUnit], truth: list[str], probabilities: "np.ndarray", label_names: list[str]) -> dict[str, float]:
+    """Aggregate unit probabilities per dog, then score the dog once.
+
+    Age group is a property of the dog, not of a single bark, so this is the
+    honest way to read the same model: average its beliefs across a dog's units.
+    """
+
+    if not probabilities.size:
+        return {"dog_level_accuracy": 0.0, "dog_level_macro_f1": 0.0, "dogs_evaluated": 0.0}
+    grouped: dict[str, list[int]] = {}
+    for index, unit in enumerate(units):
+        grouped.setdefault(unit.dog_id, []).append(index)
+    dog_truth: list[str] = []
+    dog_predicted: list[str] = []
+    for dog, indices in grouped.items():
+        averaged = probabilities[indices].mean(axis=0)
+        dog_predicted.append(label_names[int(averaged.argmax())])
+        dog_truth.append(truth[indices[0]])
+    return {
+        "dog_level_accuracy": float(np.mean([a == b for a, b in zip(dog_truth, dog_predicted)])),
+        "dog_level_macro_f1": macro_f1(dog_truth, dog_predicted, label_names),
+        "dogs_evaluated": float(len(grouped)),
+    }
+
+
+def evaluate_classification(
+    dataset: CorpusDataset,
+    *,
+    task: str = "age_group",
+    folds: int = 5,
+    epochs: int = 150,
+    learning_rate: float = 0.08,
+    l2: float = 1e-3,
+    abstention_threshold: float = 0.6,
+    seed: int = 20261222,
+) -> dict[str, object]:
+    """Dog-disjoint cross-validation of every model spec on one label task."""
+
+    labels = _labels_for(dataset.units, task)
+    label_names = sorted(set(labels))
+    fold_dogs = dog_folds(dataset.units, folds=folds)
+    dog_index: dict[str, list[int]] = {}
+    for index, unit in enumerate(dataset.units):
+        dog_index.setdefault(unit.dog_id, []).append(index)
+
+    per_model: dict[str, list[dict[str, float]]] = {spec.name: [] for spec in MODEL_SPECS}
+    fold_reports: list[dict[str, object]] = []
+    for fold_number, held_out_dogs in enumerate(fold_dogs, start=1):
+        test_index = sorted(index for dog in held_out_dogs for index in dog_index[dog])
+        train_index = sorted(index for dog in dog_index if dog not in set(held_out_dogs) for index in dog_index[dog])
+        train_set, test_set = dataset.subset(train_index), dataset.subset(test_index)
+        train_truth = _labels_for(train_set.units, task)
+        test_truth = _labels_for(test_set.units, task)
+        majority = _majority(train_truth)
+        majority_pred = [majority] * len(test_truth)
+        per_model["majority_baseline"].append(
+            _summarise(test_truth, majority_pred, np.zeros((len(test_truth), 0)), label_names, threshold=0.0)
+        )
+        fold_entry: dict[str, object] = {
+            "fold": fold_number,
+            "held_out_dogs": len(held_out_dogs),
+            "train_units": len(train_index),
+            "test_units": len(test_index),
+            "majority_label": majority,
+        }
+        for spec in MODEL_SPECS:
+            if not spec.blocks:
+                continue
+            train_x, test_x = _block(train_set, spec.blocks), _block(test_set, spec.blocks)
+            model = SoftmaxRegression(epochs=epochs, learning_rate=learning_rate, l2=l2, seed=seed + fold_number)
+            model.fit(train_x.tolist(), train_truth)
+            probabilities = model.predict_proba(test_x.tolist())
+            predicted = [model.labels[int(index)] for index in probabilities.argmax(axis=1)]
+            summary = _summarise(test_truth, predicted, probabilities, label_names, threshold=abstention_threshold)
+            summary.update(_dog_level(test_set.units, test_truth, probabilities, label_names))
+            per_model[spec.name].append(summary)
+            fold_entry[spec.name] = {
+                "macro_f1": summary["macro_f1"],
+                "accuracy": summary["accuracy"],
+                "dog_level_accuracy": summary["dog_level_accuracy"],
+            }
+        fold_reports.append(fold_entry)
+
+    aggregate: dict[str, dict[str, float]] = {}
+    for name, summaries in per_model.items():
+        if not summaries:
+            continue
+        aggregate[name] = {
+            "macro_f1_mean": round(float(np.mean([item["macro_f1"] for item in summaries])), 6),
+            "macro_f1_std": round(float(np.std([item["macro_f1"] for item in summaries])), 6),
+            "accuracy_mean": round(float(np.mean([item["accuracy"] for item in summaries])), 6),
+            "balanced_accuracy_mean": round(float(np.mean([item["balanced_accuracy"] for item in summaries])), 6),
+            "brier_mean": round(float(np.mean([item["brier_score"] for item in summaries])), 6),
+            "abstention_rate_mean": round(float(np.mean([item["abstention_rate"] for item in summaries])), 6),
+            "selective_accuracy_mean": round(float(np.mean([item["selective_accuracy"] for item in summaries])), 6),
+            "dog_level_accuracy_mean": round(float(np.mean([item.get("dog_level_accuracy", 0.0) for item in summaries])), 6),
+            "dog_level_macro_f1_mean": round(float(np.mean([item.get("dog_level_macro_f1", 0.0) for item in summaries])), 6),
+            "dogs_evaluated_mean": round(float(np.mean([item.get("dogs_evaluated", 0.0) for item in summaries])), 3),
+        }
+    return {
+        "task": task,
+        "labels": label_names,
+        "units": len(dataset.segment_ids),
+        "dogs": len(dog_index),
+        "folds": folds,
+        "abstention_threshold": abstention_threshold,
+        "embedding_model": dataset.embedding_model,
+        "aggregate": aggregate,
+        "per_fold": fold_reports,
+        "model_descriptions": {spec.name: spec.description for spec in MODEL_SPECS},
+    }
+
+
+def evaluate_age_regression(
+    dataset: CorpusDataset,
+    *,
+    folds: int = 5,
+    alpha: float = 10.0,
+) -> dict[str, object]:
+    """Predict age in months on unseen dogs; compare against predicting the mean."""
+
+    fold_dogs = dog_folds(dataset.units, folds=folds)
+    dog_index: dict[str, list[int]] = {}
+    for index, unit in enumerate(dataset.units):
+        dog_index.setdefault(unit.dog_id, []).append(index)
+    ages = np.asarray([unit.age_months for unit in dataset.units], dtype=np.float64)
+    results: list[dict[str, float]] = []
+    for held_out_dogs in fold_dogs:
+        test_index = sorted(index for dog in held_out_dogs for index in dog_index[dog])
+        train_index = sorted(index for dog in dog_index if dog not in set(held_out_dogs) for index in dog_index[dog])
+        train_ages, test_ages = ages[train_index], ages[test_index]
+        model = RidgeRegression(alpha=alpha).fit(dataset.embeddings[train_index].tolist(), train_ages.tolist())
+        predicted = model.predict(dataset.embeddings[test_index].tolist())
+        mean_baseline = np.full_like(test_ages, float(train_ages.mean()))
+        results.append(
+            {
+                "mae_months": float(np.mean(np.abs(predicted - test_ages))),
+                "baseline_mae_months": float(np.mean(np.abs(mean_baseline - test_ages))),
+                "spearman": spearman_correlation(predicted.tolist(), test_ages.tolist()),
+                "test_units": float(len(test_index)),
+            }
+        )
+    return {
+        "task": "age_months_regression",
+        "folds": folds,
+        "alpha": alpha,
+        "mae_months_mean": round(float(np.mean([row["mae_months"] for row in results])), 3),
+        "baseline_mae_months_mean": round(float(np.mean([row["baseline_mae_months"] for row in results])), 3),
+        "spearman_mean": round(float(np.mean([row["spearman"] for row in results])), 4),
+        "per_fold": [{key: round(value, 4) for key, value in row.items()} for row in results],
+    }
+
+
+def render_real_report(payload: dict[str, object]) -> str:
+    """Markdown report for a real-audio evaluation run."""
+
+    classification = payload["classification"]
+    regression = payload["regression"]
+    corpus = payload["corpus"]
+    aggregate = classification["aggregate"]
+    order = [
+        "majority_baseline",
+        "dsp_only",
+        "audioset_concepts",
+        "yamnet_embedding",
+        "fusion",
+    ]
+    rows = []
+    for name in order:
+        if name not in aggregate:
+            continue
+        stats = aggregate[name]
+        rows.append(
+            "| `{name}` | {f1:.3f} ± {std:.3f} | {acc:.3f} | {bal:.3f} | {brier:.3f} | {abst:.3f} | {sel:.3f} |".format(
+                name=name,
+                f1=stats["macro_f1_mean"],
+                std=stats["macro_f1_std"],
+                acc=stats["accuracy_mean"],
+                bal=stats["balanced_accuracy_mean"],
+                brier=stats["brier_mean"],
+                abst=stats["abstention_rate_mean"],
+                sel=stats["selective_accuracy_mean"],
+            )
+        )
+    fold_lines = [
+        "| {fold} | {dogs} | {train} | {test} | {majority} | {dsp} | {concepts} | {embedding} | {fusion} |".format(
+            fold=entry["fold"],
+            dogs=entry["held_out_dogs"],
+            train=entry["train_units"],
+            test=entry["test_units"],
+            majority=entry["majority_label"],
+            dsp=entry.get("dsp_only", {}).get("macro_f1", 0.0),
+            concepts=entry.get("audioset_concepts", {}).get("macro_f1", 0.0),
+            embedding=entry.get("yamnet_embedding", {}).get("macro_f1", 0.0),
+            fusion=entry.get("fusion", {}).get("macro_f1", 0.0),
+        )
+        for entry in classification["per_fold"]
+    ]
+    regression_lines = "\n".join(
+        f"| {row['test_units']:.0f} | {row['mae_months']:.1f} | {row['baseline_mae_months']:.1f} | {row['spearman']:.3f} |"
+        for row in regression["per_fold"]
+    )
+    return f"""# ACIS real-audio evaluation
+
+Dataset: {corpus['dataset_id']} ({corpus['license']})
+Task: predict `{classification['task']}` for a bark unit, with whole dogs held out.
+Corpus: {corpus['units']} bark units from {corpus['dogs']} dogs, {corpus['dogs_with_audio']} of them with audio on disk.
+Audio: 16 kHz mono, measured with `acis.audio.dsp` ({corpus['feature_set_version']}).
+Pretrained representation: `{corpus['embedding_model']}` (YAMNet, AudioSet, 1024-d).
+Folds: {classification['folds']} dog-disjoint folds, deterministic by hashed dog id.
+
+## Interpretation boundary
+
+These are predictive associations between acoustics and recorded metadata. They are not evidence of meaning, intent, emotion, or translation.
+
+## Classification ({classification['units']} units, {len(classification['labels'])} labels)
+
+| Model | Macro-F1 (mean ± sd) | Accuracy | Balanced accuracy | Brier | Abstention | Selective accuracy |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+{chr(10).join(rows)}
+
+Abstention uses a confidence threshold of {classification['abstention_threshold']}; selective accuracy is accuracy on the clips the model did not abstain on.
+
+## Per-fold macro-F1
+
+| Fold | Held-out dogs | Train units | Test units | Majority label | DSP only | AudioSet concepts | YAMNet embedding | Fusion |
+| ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+{chr(10).join(fold_lines)}
+
+## Age regression (months, unseen dogs)
+
+| Test units | MAE (months) | Mean-predictor MAE | Spearman |
+| ---: | ---: | ---: | ---: |
+{regression_lines}
+
+Mean over folds: MAE {regression['mae_months_mean']:.1f} months vs {regression['baseline_mae_months_mean']:.1f} for predicting the training mean; Spearman {regression['spearman_mean']:.3f}.
+
+## What would change the conclusion
+
+- More dogs per age group, so a fold cannot lose an entire developmental stage.
+- Session and device holdouts, not only dog holdouts.
+- A second annotator for the age metadata and a documented collection protocol.
+- A preregistered playback study before any functional claim.
+"""
+
+
+def write_json(path: str | Path, payload: dict[str, object]) -> None:
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
