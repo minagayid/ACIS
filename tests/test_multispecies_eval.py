@@ -54,3 +54,32 @@ class ClipSetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GroupFoldTests(unittest.TestCase):
+    def test_groups_never_straddle_folds(self) -> None:
+        from acis.evaluation.multispecies import group_folds
+
+        groups = [f"g{i // 3}" for i in range(12)]
+        folds = group_folds(groups, folds=4, seed=5)
+        for fold in folds:
+            groups_in_fold = {groups[index] for index in fold}
+            for other in folds:
+                if other is fold:
+                    continue
+                self.assertFalse(groups_in_fold & {groups[index] for index in other})
+
+    def test_every_clip_lands_in_exactly_one_fold(self) -> None:
+        from acis.evaluation.multispecies import group_folds
+
+        groups = ["a", "a", "b", "b", "c", "d", "e", "e"]
+        folds = group_folds(groups, folds=3, seed=2)
+        seen = [index for fold in folds for index in fold]
+        self.assertEqual(sorted(seen), list(range(len(groups))))
+
+    def test_pseudo_session_buckets_consecutive_numbers(self) -> None:
+        from acis.evaluation.multispecies import pseudo_session
+
+        self.assertEqual(pseudo_session("giant_otter:Audio S001_bark.wav"), "session_000")
+        self.assertEqual(pseudo_session("giant_otter:Audio S010_bark.wav"), "session_000")
+        self.assertEqual(pseudo_session("giant_otter:Audio S011_bark.wav"), "session_001")

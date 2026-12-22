@@ -2,6 +2,54 @@
   "abstention_threshold": 0.6,
   "aggregate": {
     "audioset_concepts": {
+      "abstention_rate_mean": 0.471629,
+      "accuracy_mean": 0.319714,
+      "balanced_accuracy_mean": 0.313742,
+      "brier_mean": 0.987061,
+      "macro_f1_mean": 0.271617,
+      "macro_f1_std": 0.038821,
+      "selective_accuracy_mean": 0.366298
+    },
+    "dsp_only": {
+      "abstention_rate_mean": 0.480643,
+      "accuracy_mean": 0.5214,
+      "balanced_accuracy_mean": 0.532646,
+      "brier_mean": 0.623878,
+      "macro_f1_mean": 0.485364,
+      "macro_f1_std": 0.069099,
+      "selective_accuracy_mean": 0.649512
+    },
+    "fusion": {
+      "abstention_rate_mean": 0.308478,
+      "accuracy_mean": 0.485368,
+      "balanced_accuracy_mean": 0.49108,
+      "brier_mean": 0.792927,
+      "macro_f1_mean": 0.434334,
+      "macro_f1_std": 0.0542,
+      "selective_accuracy_mean": 0.551346
+    },
+    "majority_baseline": {
+      "abstention_rate_mean": 0.0,
+      "accuracy_mean": 0.034014,
+      "balanced_accuracy_mean": 0.049524,
+      "brier_mean": 0.0,
+      "macro_f1_mean": 0.003124,
+      "macro_f1_std": 0.000906,
+      "selective_accuracy_mean": 0.034014
+    },
+    "yamnet_embedding": {
+      "abstention_rate_mean": 0.319816,
+      "accuracy_mean": 0.410521,
+      "balanced_accuracy_mean": 0.430054,
+      "brier_mean": 0.893227,
+      "macro_f1_mean": 0.373914,
+      "macro_f1_std": 0.064238,
+      "selective_accuracy_mean": 0.485295
+    }
+  },
+  "augment_copies": 2,
+  "clip_level_reference": {
+    "audioset_concepts": {
       "abstention_rate_mean": 0.378805,
       "accuracy_mean": 0.324183,
       "balanced_accuracy_mean": 0.311882,
@@ -48,7 +96,83 @@
     }
   },
   "clips": 441,
+  "comparison": {
+    "audioset_concepts": {
+      "clip_level": 0.294213,
+      "group_disjoint": 0.253037,
+      "group_disjoint_augmented": 0.271617
+    },
+    "dsp_only": {
+      "clip_level": 0.552603,
+      "group_disjoint": 0.479503,
+      "group_disjoint_augmented": 0.485364
+    },
+    "fusion": {
+      "clip_level": 0.427869,
+      "group_disjoint": 0.375501,
+      "group_disjoint_augmented": 0.434334
+    },
+    "majority_baseline": {
+      "clip_level": 0.006066,
+      "group_disjoint": 0.003124,
+      "group_disjoint_augmented": 0.003124
+    },
+    "yamnet_embedding": {
+      "clip_level": 0.364285,
+      "group_disjoint": 0.327723,
+      "group_disjoint_augmented": 0.373914
+    }
+  },
+  "fold_mode": "group_disjoint",
   "folds": 5,
+  "group_disjoint_reference": {
+    "audioset_concepts": {
+      "abstention_rate_mean": 0.387717,
+      "accuracy_mean": 0.288049,
+      "balanced_accuracy_mean": 0.321291,
+      "brier_mean": 1.09,
+      "macro_f1_mean": 0.253037,
+      "macro_f1_std": 0.020033,
+      "selective_accuracy_mean": 0.32415
+    },
+    "dsp_only": {
+      "abstention_rate_mean": 0.471476,
+      "accuracy_mean": 0.528243,
+      "balanced_accuracy_mean": 0.520293,
+      "brier_mean": 0.639379,
+      "macro_f1_mean": 0.479503,
+      "macro_f1_std": 0.046671,
+      "selective_accuracy_mean": 0.633943
+    },
+    "fusion": {
+      "abstention_rate_mean": 0.258504,
+      "accuracy_mean": 0.424183,
+      "balanced_accuracy_mean": 0.412707,
+      "brier_mean": 0.848571,
+      "macro_f1_mean": 0.375501,
+      "macro_f1_std": 0.077691,
+      "selective_accuracy_mean": 0.50469
+    },
+    "majority_baseline": {
+      "abstention_rate_mean": 0.0,
+      "accuracy_mean": 0.034014,
+      "balanced_accuracy_mean": 0.049524,
+      "brier_mean": 0.0,
+      "macro_f1_mean": 0.003124,
+      "macro_f1_std": 0.000906,
+      "selective_accuracy_mean": 0.034014
+    },
+    "yamnet_embedding": {
+      "abstention_rate_mean": 0.310649,
+      "accuracy_mean": 0.363023,
+      "balanced_accuracy_mean": 0.365617,
+      "brier_mean": 0.93896,
+      "macro_f1_mean": 0.327723,
+      "macro_f1_std": 0.079378,
+      "selective_accuracy_mean": 0.443222
+    }
+  },
+  "groups": 401,
   "labels": [
     "ascending_scream",
     "bark",
@@ -75,56 +199,57 @@
   "licences": [
     "CC-BY-4.0"
   ],
+  "normalised_features": false,
   "per_fold": [
     {
-      "audioset_concepts": 0.334406,
-      "dsp_only": 0.621264,
+      "audioset_concepts": 0.288424,
+      "dsp_only": 0.548456,
       "fold": 1,
-      "fusion": 0.453392,
-      "majority_label": "snort",
+      "fusion": 0.366408,
+      "majority_label": "contact_call",
       "test": 89,
       "train": 352,
-      "yamnet_embedding": 0.381849
+      "yamnet_embedding": 0.309216
     },
     {
-      "audioset_concepts": 0.263536,
-      "dsp_only": 0.46805,
+      "audioset_concepts": 0.290401,
+      "dsp_only": 0.467981,
       "fold": 2,
-      "fusion": 0.376199,
-      "majority_label": "begging_scream",
-      "test": 88,
-      "train": 353,
-      "yamnet_embedding": 0.341021
-    },
-    {
-      "audioset_concepts": 0.319246,
-      "dsp_only": 0.574175,
-      "fold": 3,
-      "fusion": 0.409289,
+      "fusion": 0.389943,
       "majority_label": "contact_call",
       "test": 88,
       "train": 353,
-      "yamnet_embedding": 0.302973
+      "yamnet_embedding": 0.309057
     },
     {
-      "audioset_concepts": 0.246204,
-      "dsp_only": 0.514406,
+      "audioset_concepts": 0.317408,
+      "dsp_only": 0.581666,
+      "fold": 3,
+      "fusion": 0.461074,
+      "majority_label": "begging_scream_gradation",
+      "test": 88,
+      "train": 353,
+      "yamnet_embedding": 0.401396
+    },
+    {
+      "audioset_concepts": 0.203615,
+      "dsp_only": 0.42516,
       "fold": 4,
-      "fusion": 0.395057,
-      "majority_label": "snort",
+      "fusion": 0.433957,
+      "majority_label": "contact_call",
       "test": 88,
       "train": 353,
-      "yamnet_embedding": 0.341961
+      "yamnet_embedding": 0.368934
     },
     {
-      "audioset_concepts": 0.307675,
-      "dsp_only": 0.585122,
+      "audioset_concepts": 0.258237,
+      "dsp_only": 0.403558,
       "fold": 5,
-      "fusion": 0.50541,
-      "majority_label": "snort",
+      "fusion": 0.52029,
+      "majority_label": "begging_scream",
       "test": 88,
       "train": 353,
-      "yamnet_embedding": 0.45362
+      "yamnet_embedding": 0.480966
     }
   ],
   "shuffled_label_control": {

@@ -339,11 +339,48 @@ def command_eval_multispecies(args: argparse.Namespace) -> int:
     from acis.audio.embedding import YamNetEmbedder
     from acis.evaluation.multispecies import embed_manifest, evaluate_labels, render_report
 
+    from acis.evaluation.multispecies import build_augmented_pool
+
     embedder = YamNetEmbedder(args.model, args.labels)
-    clipset = embed_manifest(args.manifest, args.audio_root, embedder)
-    payload = evaluate_labels(clipset, folds=args.folds, epochs=args.epochs, abstention_threshold=args.abstention_threshold)
+    clipset = embed_manifest(
+        args.manifest,
+        args.audio_root,
+        embedder,
+        dedupe_near_duplicates=args.near_duplicates,
+    )
+    pool = None
+    if args.augment_copies:
+        pool = build_augmented_pool(clipset, embedder, copies=args.augment_copies, seed=99)
+    payload = evaluate_labels(
+        clipset,
+        folds=args.folds,
+        epochs=args.epochs,
+        abstention_threshold=args.abstention_threshold,
+        use_groups=args.group_disjoint,
+        augment_copies=args.augment_copies,
+        embedder=embedder,
+        pool=pool,
+    )
+    comparison = None
+    if args.compare_splits and args.group_disjoint:
+        clip_level = evaluate_labels(clipset, folds=args.folds, epochs=args.epochs, abstention_threshold=args.abstention_threshold)
+        strict = evaluate_labels(
+            clipset, folds=args.folds, epochs=args.epochs,
+            abstention_threshold=args.abstention_threshold, use_groups=True,
+        )
+        comparison = {
+            name: {
+                "clip_level": clip_level["aggregate"][name]["macro_f1_mean"],
+                "group_disjoint": strict["aggregate"][name]["macro_f1_mean"],
+                "group_disjoint_augmented": payload["aggregate"][name]["macro_f1_mean"],
+            }
+            for name in payload["aggregate"]
+        }
+        payload["clip_level_reference"] = clip_level["aggregate"]
+        payload["group_disjoint_reference"] = strict["aggregate"]
+        payload["comparison"] = comparison
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.output).write_text(render_report(payload), encoding="utf-8")
+    Path(args.output).write_text(render_report(payload, comparison), encoding="utf-8")
     Path(args.metrics_output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.metrics_output).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({
@@ -442,6 +479,10 @@ def build_parser() -> argparse.ArgumentParser:
     multi.add_argument("--folds", type=int, default=5)
     multi.add_argument("--epochs", type=int, default=120)
     multi.add_argument("--abstention-threshold", type=float, default=0.6)
+    multi.add_argument("--group-disjoint", action="store_true", help="fold by duplicate cluster and pseudo-session, not by clip")
+    multi.add_argument("--near-duplicates", action="store_true", help="cluster near-duplicate clips from log-mel fingerprints")
+    multi.add_argument("--augment-copies", type=int, default=0, help="augmented copies of each training clip")
+    multi.add_argument("--compare-splits", action="store_true", help="also run clip-level and unaugmented group-disjoint references")
     multi.set_defaults(handler=command_eval_multispecies)
     return parser
 

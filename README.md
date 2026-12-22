@@ -130,27 +130,35 @@ calls with distance/aggressive/begging types - carry no licence statement I coul
 verify, so nothing from them is fetched or committed. Running "train on species A,
 test on species B" with one species would be a fiction.
 
-### Giant otter function baseline (one species, clip-level folds)
+### Giant otter function baseline (one species)
 
-**Read the number and the caveat together:** these are clip-level folds on 441
-clips, and the otter collection carries no session or individual key, so unlike
-the dog-disjoint protocol above this split does not hold out a caller or a
-session. The scores therefore overstate generalisation to new animals. They are
-above a shuffled-label control (macro-F1 0.054), so the signal is real; they are
-not comparable to the canine numbers.
+The otter collection publishes no session or individual key, so the first version
+of this baseline used clip-level folds, which flatter a model. It now also runs a
+stricter split: near-duplicate clips are clustered from their log-mel fingerprints
+and consecutive file numbers are treated as pseudo-sessions, so no group straddles
+two folds. Both are reported, because a number that only survives the easy split
+is not a number.
 
-| Model | Macro-F1 | Accuracy | Balanced accuracy |
+| Model | Clip-level folds | Group-disjoint folds | Group-disjoint + augmentation |
 | --- | ---: | ---: | ---: |
-| majority baseline | 0.006 | 0.068 | 0.048 |
-| measured features | **0.553** | 0.562 | 0.567 |
-| AudioSet concepts | 0.294 | 0.324 | 0.312 |
-| YAMNet embedding | 0.364 | 0.404 | 0.395 |
-| fusion | 0.428 | 0.474 | 0.460 |
-| shuffled-label control (embedding) | 0.054 | - | - |
+| majority baseline | 0.006 | 0.003 | 0.003 |
+| measured features | **0.553** | 0.480 | **0.485** |
+| AudioSet concepts | 0.294 | 0.253 | 0.272 |
+| YAMNet embedding | 0.364 | 0.328 | 0.374 |
+| fusion | 0.428 | 0.376 | **0.434** |
+| shuffled-label control | 0.054 | 0.054 | 0.054 |
 
-Measured spectral features beat the pretrained embedding on this set, which is the
-opposite of the canine result and is what a 441-clip, 21-class problem with short
-calls looks like.
+Macro-F1, five folds. The stricter split costs about seven points on measured
+features; augmentation buys them back for the embedding (+0.046) and for fusion
+(+0.059), which ends up slightly above its own clip-level score. The shuffled-label
+control stays at 0.054 either way, so the signal is not an artefact of the split.
+
+Two facts about this corpus that a reader should have. Every recording is stored
+twice in the collection (spaces and underscores in the filename) and the manifest
+hashes and drops the second copy: 882 files in, 441 unique clips. And near-duplicate
+clustering finds 369 clusters among those 441 clips, including one cluster of 40
+clips - the collection reuses stretches of the same recordings, which is exactly
+what clip-level folds would leak.
 
 Full tables: [`evaluations/multispecies-report.md`](evaluations/multispecies-report.md).
 
