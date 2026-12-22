@@ -394,6 +394,38 @@ def command_eval_multispecies(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_eval_bat_sequences(args: argparse.Namespace) -> int:
+    from acis.evaluation.bat_sequences import analyse, render_report
+
+    payload = analyse(
+        args.subset,
+        args.audio_root,
+        symbols=args.symbols,
+        folds=args.folds,
+        order=args.order,
+        bigram_min_count=args.bigram_min_count,
+        l2=args.l2,
+    )
+    # Only aggregates are written: the corpus is CC BY-ND, so per-clip derived
+    # sequences must not leave the machine.
+    Path(args.output).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.output).write_text(render_report(payload), encoding="utf-8")
+    Path(args.metrics_output).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.metrics_output).write_text(
+        json.dumps({key: value for key, value in payload.items() if key != "per_clip"}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    print(json.dumps({
+        "report": args.output,
+        "metrics": args.metrics_output,
+        "clips": payload["clips"],
+        "emitters": payload["emitters"],
+        "language_model": {key: value for key, value in payload["language_model"].items() if key != "per_fold"},
+        "emitter_prediction": {key: value for key, value in payload["emitter_prediction"].items() if key != "per_fold"},
+    }, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="ACIS Context Lab local research tools")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -484,6 +516,18 @@ def build_parser() -> argparse.ArgumentParser:
     multi.add_argument("--augment-copies", type=int, default=0, help="augmented copies of each training clip")
     multi.add_argument("--compare-splits", action="store_true", help="also run clip-level and unaugmented group-disjoint references")
     multi.set_defaults(handler=command_eval_multispecies)
+
+    bats = subparsers.add_parser("eval-bat-sequences", help="syllable sequences from bat calls as language")
+    bats.add_argument("--subset", required=True, help="subset.json written by scripts/fetch_bats.py")
+    bats.add_argument("--audio-root", required=True)
+    bats.add_argument("--output", default="evaluations/bat-sequences-report.md")
+    bats.add_argument("--metrics-output", default="evaluations/bat-sequences-metrics.json")
+    bats.add_argument("--symbols", type=int, default=8)
+    bats.add_argument("--folds", type=int, default=5)
+    bats.add_argument("--order", type=int, default=2)
+    bats.add_argument("--bigram-min-count", type=int, default=5)
+    bats.add_argument("--l2", type=float, default=1e-2)
+    bats.set_defaults(handler=command_eval_bat_sequences)
     return parser
 
 

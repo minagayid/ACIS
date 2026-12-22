@@ -115,6 +115,27 @@ On 13,431 real bark units from 50 dogs, with whole dogs held out:
   the majority baseline, and dog-level accuracy 0.70 against 0.80. That is a
   negative result and is reported as one.
 
+## Call sequences as language: Egyptian fruit bats
+
+The bat corpus (CC BY-ND 4.0) lets the sequence work run on real audio rather than
+an annotation file: calls are segmented into syllables with an energy threshold,
+clustered into symbols, and then asked the same two questions as the bark units.
+Because the licence forbids distributing derivatives, only code and aggregate
+tables are committed - no per-clip sequences, no feature files.
+
+| Model | Held-out perplexity |
+| --- | ---: |
+| unigram (order ignored) | 6.83 |
+| 2-gram | 4.69 |
+| 2-gram, order shuffled | 5.65 |
+
+Call sequences are more predictable than their symbol frequencies, and shuffling
+the order gives most of that back. But order does not identify the caller: a bag of
+syllables reaches macro-F1 0.387 while adding bigrams drops it to 0.320, and
+regularising narrows the gap (-0.111 -> -0.017) without closing it. The sequence
+has structure; the identity lives in which syllables a bat uses, not their order.
+Details and limits: [`docs/bat-sequences.md`](docs/bat-sequences.md).
+
 ## Multi-species status
 
 The repository now carries a multi-species manifest (`acis.dataset.multispecies`)

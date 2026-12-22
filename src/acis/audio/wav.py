@@ -51,30 +51,74 @@ def _decode_frames(raw: bytes, sample_width: int) -> "np.ndarray":
     raise ValueError(f"unsupported sample width: {sample_width} bytes")
 
 
-def read_wav(path: str | Path, *, target_rate_hz: int = TARGET_SAMPLE_RATE_HZ) -> AudioClip:
-    """Decode a PCM WAV file to mono float32 at ``target_rate_hz``."""
+def _read_riff(path: Path) -> tuple["np.ndarray", int, int]:
+    """Decode PCM and IEEE-float WAV files straight from the RIFF chunks.
 
-    import wave
+    Python's ``wave`` module refuses IEEE float WAVs (format tag 3), which is
+    what research recorders and the bat corpus ship. Reading the chunks here
+    keeps one code path for PCM 8/16/24/32-bit and float 32/64-bit.
+    """
+
+    raw = path.read_bytes()
+    if len(raw) < 12 or raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
+        raise ValueError(f"not a RIFF/WAVE file: {path}")
+    offset = 12
+    fmt: tuple[int, int, int, int] | None = None  # format tag, channels, rate, bits
+    data: bytes | None = None
+    while offset + 8 <= len(raw):
+        chunk_id = raw[offset : offset + 4]
+        chunk_size = int.from_bytes(raw[offset + 4 : offset + 8], "little")
+        body = raw[offset + 8 : offset + 8 + chunk_size]
+        if chunk_id == b"fmt ":
+            tag = int.from_bytes(body[0:2], "little")
+            channels = int.from_bytes(body[2:4], "little")
+            rate = int.from_bytes(body[4:8], "little")
+            bits = int.from_bytes(body[14:16], "little")
+            if tag == 0xFFFE and len(body) >= 40:  # WAVE_FORMAT_EXTENSIBLE
+                tag = int.from_bytes(body[24:26], "little")
+            fmt = (tag, channels, rate, bits)
+        elif chunk_id == b"data":
+            data = body
+        offset += 8 + chunk_size + (chunk_size & 1)
+    if fmt is None or data is None:
+        raise ValueError(f"WAV file {path} has no fmt/data chunk")
+    tag, channels, rate, bits = fmt
+    if tag == 3 and bits == 32:
+        samples = np.frombuffer(data, dtype="<f4").astype(np.float32)
+    elif tag == 3 and bits == 64:
+        samples = np.frombuffer(data, dtype="<f8").astype(np.float32)
+    elif tag == 1:
+        samples = _decode_frames(data, bits // 8)
+    else:
+        raise ValueError(f"unsupported WAV encoding in {path}: tag={tag} bits={bits}")
+    if channels > 1:
+        samples = samples[: len(samples) - len(samples) % channels].reshape(-1, channels).mean(axis=1)
+    return samples, rate, channels
+
+
+def read_wav(path: str | Path, *, target_rate_hz: int | None = TARGET_SAMPLE_RATE_HZ) -> AudioClip:
+    """Decode a PCM WAV file to mono float32 at ``target_rate_hz``.
+
+    ``target_rate_hz=None`` keeps the file's native rate. That matters for
+    ultrasonic recorders (the bat corpus is 250 kHz): resampling to 16 kHz would
+    fold everything above 8 kHz into the audible band and destroy the signal.
+    """
 
     path = Path(path)
     try:
-        with wave.open(str(path), "rb") as handle:
-            channels = handle.getnchannels()
-            sample_width = handle.getsampwidth()
-            source_rate = handle.getframerate()
-            raw = handle.readframes(handle.getnframes())
-    except (FileNotFoundError, wave.Error) as exc:
+        samples, source_rate, channels = _read_riff(path)
+    except FileNotFoundError as exc:
         raise ValueError(f"invalid WAV file {path}: {exc}") from exc
     if channels <= 0 or source_rate <= 0:
         raise ValueError(f"invalid WAV metadata in {path}")
-    samples = _decode_frames(raw, sample_width)
-    if channels > 1:
-        samples = samples[: len(samples) - len(samples) % channels].reshape(-1, channels).mean(axis=1)
     if samples.size == 0:
         raise ValueError(f"WAV file {path} has no audio frames")
-    if source_rate != target_rate_hz:
+    if target_rate_hz is not None and source_rate != target_rate_hz:
         samples = resample_linear(samples, source_rate, target_rate_hz)
-    return AudioClip(samples=np.ascontiguousarray(samples, dtype=np.float32), sample_rate_hz=target_rate_hz)
+    return AudioClip(
+        samples=np.ascontiguousarray(samples, dtype=np.float32),
+        sample_rate_hz=target_rate_hz or source_rate,
+    )
 
 
 def resample_linear(samples: "np.ndarray", source_rate_hz: int, target_rate_hz: int) -> "np.ndarray":
