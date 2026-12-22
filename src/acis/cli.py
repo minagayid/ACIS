@@ -323,13 +323,17 @@ def command_eval_canine(args: argparse.Namespace) -> int:
 
 def command_lm(args: argparse.Namespace) -> int:
     from acis.dataset.canine import read_manifest
-    from acis.nlp.evaluate import evaluate_transcript_lm, render_lm_report
+    from acis.nlp.evaluate import evaluate_style_identification, evaluate_transcript_lm, render_lm_report
 
     units = read_manifest(args.manifest)
     payload = evaluate_transcript_lm(units, folds=args.folds, order=args.order, epochs=args.epochs)
-    write_report(args.output, render_lm_report(payload))
+    style = evaluate_style_identification(units, folds=args.folds, order=2) if args.style else None
+    write_report(args.output, render_lm_report(payload, style))
     Path(args.metrics_output).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.metrics_output).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    Path(args.metrics_output).write_text(
+        json.dumps({"language_model": payload, "style_identification": style}, indent=2) + "\n",
+        encoding="utf-8",
+    )
     print(json.dumps({"report": args.output, "metrics": args.metrics_output, "aggregate": payload["aggregate"], "vocabulary": payload["vocabulary"]}, indent=2))
     return 0
 
@@ -499,6 +503,8 @@ def build_parser() -> argparse.ArgumentParser:
     lm.add_argument("--folds", type=int, default=5)
     lm.add_argument("--order", type=int, default=3)
     lm.add_argument("--epochs", type=int, default=30)
+    lm.add_argument("--no-style", dest="style", action="store_false", help="skip the closed-set identity test")
+    lm.set_defaults(style=True)
     lm.set_defaults(handler=command_lm)
 
     multi = subparsers.add_parser("eval-multispecies", help="labelled baseline on the multi-species manifest")

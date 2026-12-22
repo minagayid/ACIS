@@ -1,124 +1,198 @@
 {
-  "task": "bark_unit_transcript_language_modelling",
-  "order": 3,
-  "folds": 5,
-  "vocabulary": 15,
-  "units": 13431,
-  "tokens": 518784,
-  "mean_sequence_length": 38.626,
-  "median_sequence_length": 24.0,
-  "distinct_bigrams": 219,
-  "distinct_trigrams": 2164,
-  "top_tokens": [
-    [
-      "7",
-      75974
+  "language_model": {
+    "aggregate": {
+      "interpolated_perplexity": 2.9004,
+      "neural_perplexity": 2.9955,
+      "neural_perplexity_shuffled": 7.2477,
+      "ngram_perplexity": 2.8845,
+      "ngram_perplexity_shuffled": 7.1819,
+      "unigram_perplexity": 13.3313,
+      "unigram_perplexity_shuffled": 13.3313
+    },
+    "bootstrap_over_dogs": {
+      "interpolated": {
+        "high": 3.7437,
+        "low": 3.209,
+        "mean": 3.4357
+      },
+      "ngram": {
+        "high": 3.2231,
+        "low": 2.623,
+        "mean": 2.8958
+      },
+      "unigram": {
+        "high": 14.5665,
+        "low": 11.1947,
+        "mean": 12.7673
+      }
+    },
+    "distinct_bigrams": 219,
+    "distinct_trigrams": 2164,
+    "folds": 5,
+    "mean_sequence_length": 38.626,
+    "median_sequence_length": 24.0,
+    "order": 3,
+    "per_fold": [
+      {
+        "fold": 1.0,
+        "held_out_dogs": 10.0,
+        "interpolated_perplexity": 2.99,
+        "neural_perplexity": 3.1119,
+        "neural_perplexity_shuffled": 8.0066,
+        "ngram_perplexity": 2.9619,
+        "ngram_perplexity_shuffled": 7.8645,
+        "test_units": 3112.0,
+        "train_units": 10319.0,
+        "unigram_perplexity": 14.4103,
+        "unigram_perplexity_shuffled": 14.4103
+      },
+      {
+        "fold": 2.0,
+        "held_out_dogs": 10.0,
+        "interpolated_perplexity": 2.7667,
+        "neural_perplexity": 2.9487,
+        "neural_perplexity_shuffled": 6.1211,
+        "ngram_perplexity": 2.8095,
+        "ngram_perplexity_shuffled": 5.8232,
+        "test_units": 2986.0,
+        "train_units": 10445.0,
+        "unigram_perplexity": 12.9828,
+        "unigram_perplexity_shuffled": 12.9828
+      },
+      {
+        "fold": 3.0,
+        "held_out_dogs": 10.0,
+        "interpolated_perplexity": 2.9412,
+        "neural_perplexity": 2.9522,
+        "neural_perplexity_shuffled": 7.6092,
+        "ngram_perplexity": 2.8797,
+        "ngram_perplexity_shuffled": 7.9791,
+        "test_units": 3425.0,
+        "train_units": 10006.0,
+        "unigram_perplexity": 13.3949,
+        "unigram_perplexity_shuffled": 13.3949
+      },
+      {
+        "fold": 4.0,
+        "held_out_dogs": 10.0,
+        "interpolated_perplexity": 2.9049,
+        "neural_perplexity": 2.9918,
+        "neural_perplexity_shuffled": 7.3384,
+        "ngram_perplexity": 2.8718,
+        "ngram_perplexity_shuffled": 7.0619,
+        "test_units": 2656.0,
+        "train_units": 10775.0,
+        "unigram_perplexity": 13.0569,
+        "unigram_perplexity_shuffled": 13.0569
+      },
+      {
+        "fold": 5.0,
+        "held_out_dogs": 10.0,
+        "interpolated_perplexity": 2.8991,
+        "neural_perplexity": 2.9729,
+        "neural_perplexity_shuffled": 7.1629,
+        "ngram_perplexity": 2.8998,
+        "ngram_perplexity_shuffled": 7.1809,
+        "test_units": 1252.0,
+        "train_units": 12179.0,
+        "unigram_perplexity": 12.8117,
+        "unigram_perplexity_shuffled": 12.8117
+      }
     ],
-    [
-      "2",
-      75368
+    "task": "bark_unit_transcript_language_modelling",
+    "tokens": 518784,
+    "top_tokens": [
+      [
+        "7",
+        75974
+      ],
+      [
+        "2",
+        75368
+      ],
+      [
+        "3",
+        69725
+      ],
+      [
+        "0",
+        61815
+      ],
+      [
+        "11",
+        44678
+      ],
+      [
+        "5",
+        33690
+      ],
+      [
+        "1",
+        31376
+      ],
+      [
+        "9",
+        29714
+      ],
+      [
+        "6",
+        21551
+      ],
+      [
+        "10",
+        18009
+      ]
     ],
-    [
-      "3",
-      69725
-    ],
-    [
-      "0",
-      61815
-    ],
-    [
-      "11",
-      44678
-    ],
-    [
-      "5",
-      33690
-    ],
-    [
-      "1",
-      31376
-    ],
-    [
-      "9",
-      29714
-    ],
-    [
-      "6",
-      21551
-    ],
-    [
-      "10",
-      18009
-    ]
-  ],
-  "aggregate": {
-    "unigram_perplexity": 13.3313,
-    "ngram_perplexity": 2.8845,
-    "neural_perplexity": 2.9674,
-    "unigram_perplexity_shuffled": 13.3313,
-    "ngram_perplexity_shuffled": 7.1819,
-    "neural_perplexity_shuffled": 7.1861
+    "units": 13431,
+    "vocabulary": 15
   },
-  "per_fold": [
-    {
-      "fold": 1.0,
-      "train_units": 10319.0,
-      "test_units": 3112.0,
-      "held_out_dogs": 10.0,
-      "unigram_perplexity": 14.4103,
-      "ngram_perplexity": 2.9619,
-      "neural_perplexity": 3.0694,
-      "ngram_perplexity_shuffled": 7.8645,
-      "neural_perplexity_shuffled": 7.9333,
-      "unigram_perplexity_shuffled": 14.4103
+  "style_identification": {
+    "aggregate": {
+      "chance": 0.0202,
+      "order_top1": 0.3102,
+      "sequences": 2685.8,
+      "unigram_top1": 0.2063
     },
-    {
-      "fold": 2.0,
-      "train_units": 10445.0,
-      "test_units": 2986.0,
-      "held_out_dogs": 10.0,
-      "unigram_perplexity": 12.9828,
-      "ngram_perplexity": 2.8095,
-      "neural_perplexity": 2.8571,
-      "ngram_perplexity_shuffled": 5.8232,
-      "neural_perplexity_shuffled": 5.7047,
-      "unigram_perplexity_shuffled": 12.9828
-    },
-    {
-      "fold": 3.0,
-      "train_units": 10006.0,
-      "test_units": 3425.0,
-      "held_out_dogs": 10.0,
-      "unigram_perplexity": 13.3949,
-      "ngram_perplexity": 2.8797,
-      "neural_perplexity": 2.9499,
-      "ngram_perplexity_shuffled": 7.9791,
-      "neural_perplexity_shuffled": 8.0254,
-      "unigram_perplexity_shuffled": 13.3949
-    },
-    {
-      "fold": 4.0,
-      "train_units": 10775.0,
-      "test_units": 2656.0,
-      "held_out_dogs": 10.0,
-      "unigram_perplexity": 13.0569,
-      "ngram_perplexity": 2.8718,
-      "neural_perplexity": 2.9676,
-      "ngram_perplexity_shuffled": 7.0619,
-      "neural_perplexity_shuffled": 7.051,
-      "unigram_perplexity_shuffled": 13.0569
-    },
-    {
-      "fold": 5.0,
-      "train_units": 12179.0,
-      "test_units": 1252.0,
-      "held_out_dogs": 10.0,
-      "unigram_perplexity": 12.8117,
-      "ngram_perplexity": 2.8998,
-      "neural_perplexity": 2.9927,
-      "ngram_perplexity_shuffled": 7.1809,
-      "neural_perplexity_shuffled": 7.2159,
-      "unigram_perplexity_shuffled": 12.8117
-    }
-  ]
+    "dogs": 50,
+    "folds": 5,
+    "order": 2,
+    "per_fold": [
+      {
+        "chance": 0.0208,
+        "fold": 1.0,
+        "order_top1": 0.2994,
+        "sequences": 2705.0,
+        "unigram_top1": 0.1985
+      },
+      {
+        "chance": 0.02,
+        "fold": 2.0,
+        "order_top1": 0.3113,
+        "sequences": 2695.0,
+        "unigram_top1": 0.2104
+      },
+      {
+        "chance": 0.02,
+        "fold": 3.0,
+        "order_top1": 0.3099,
+        "sequences": 2685.0,
+        "unigram_top1": 0.2153
+      },
+      {
+        "chance": 0.02,
+        "fold": 4.0,
+        "order_top1": 0.315,
+        "sequences": 2676.0,
+        "unigram_top1": 0.2022
+      },
+      {
+        "chance": 0.02,
+        "fold": 5.0,
+        "order_top1": 0.3152,
+        "sequences": 2668.0,
+        "unigram_top1": 0.205
+      }
+    ],
+    "task": "style_identification_from_transcripts"
+  }
 }
