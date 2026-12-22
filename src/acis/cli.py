@@ -395,7 +395,7 @@ def build_parser() -> argparse.ArgumentParser:
     eval_canine.add_argument("--features-dir", required=True)
     eval_canine.add_argument("--output", default="evaluations/real-report.md")
     eval_canine.add_argument("--metrics-output", default="evaluations/real-metrics.json")
-    eval_canine.add_argument("--task", default="age_group", choices=["age_group", "breed"])
+    eval_canine.add_argument("--task", default="age_group", choices=["age_group", "breed", "sequence_position"])
     eval_canine.add_argument("--folds", type=int, default=5)
     eval_canine.add_argument("--epochs", type=int, default=150)
     eval_canine.add_argument("--abstention-threshold", type=float, default=0.6)

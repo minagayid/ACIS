@@ -12,8 +12,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install -e .
-      - run: python -m unittest discover -s tests -v
+      # The audio extra is installed so the real-audio tests actually run here;
+      # scripts/run_tests.py fails the job if anything skips.
+      - run: python -m pip install -e ".[dev,audio]"
+      - run: python scripts/run_tests.py
       - run: python -m compileall -q src
       - run: python -m acis.cli validate --recordings data/examples/recordings.jsonl --annotations data/examples/annotations.jsonl
       - run: python -m acis.cli evaluate --recordings data/examples/recordings.jsonl --annotations data/examples/annotations.jsonl --output /tmp/acis-report.md --allow-synthetic

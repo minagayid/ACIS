@@ -109,9 +109,13 @@ On 13,431 real bark units from 50 dogs, with whole dogs held out:
   13.33 for a unigram model, and 7.18 once token order is shuffled;
 - age group does **not** transfer across dogs from a single bark unit
   (macro-F1 0.159 against 0.102 for the majority baseline, dog-level accuracy
-  0.20-0.22 against 0.26).
+  0.20-0.22 against 0.26);
+- where a unit sits in its bark sequence (start / middle / end) comes back at
+  chance once whole dogs are held out: balanced accuracy 0.374 against 0.333 for
+  the majority baseline, and dog-level accuracy 0.70 against 0.80. That is a
+  negative result and is reported as one.
 
-The negative result is reported as a negative result. Details and caveats:
+The negative results are reported as negative results. Details and caveats:
 [`docs/real-audio.md`](docs/real-audio.md).
 
 ## Repository layout

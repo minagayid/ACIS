@@ -45,7 +45,8 @@ python -m acis.cli lm --manifest data/canine/manifest.jsonl
 
 ## Results
 
-Full tables: [`evaluations/real-report.md`](../evaluations/real-report.md) and
+Full tables: [`evaluations/real-report.md`](../evaluations/real-report.md),
+[`evaluations/sequence-position-report.md`](../evaluations/sequence-position-report.md) and
 [`evaluations/language-model-report.md`](../evaluations/language-model-report.md).
 Raw numbers: [`evaluations/real-metrics.json`](../evaluations/real-metrics.json),
 [`evaluations/language-model-metrics.json`](../evaluations/language-model-metrics.json).
@@ -73,6 +74,14 @@ Raw numbers: [`evaluations/real-metrics.json`](../evaluations/real-metrics.json)
   majority baseline, i.e. the models are not better than always guessing the
   most common age group once whole dogs are held out. Reporting this as a
   positive result would be dishonest; it is the honest state of the data.
+- **Sequence position is at chance across dogs.** Predicting whether a unit is
+  at the start, middle or end of its bark sequence gives balanced accuracy 0.374
+  (measured features 0.381, AudioSet concepts 0.346, YAMNet embedding 0.361,
+  fusion 0.374) against 0.333 for the majority baseline, and macro-F1 0.324
+  against 0.279. Dog-level accuracy is 0.70 for fusion against 0.80 for the
+  majority baseline. The macro-F1 gain comes with a large accuracy loss on a
+  skewed label, so this is not a result to build on: a single bark unit does not
+  carry its position in the sequence across individual dogs.
 - **Pooled longitudinal correlation is confounded.** Training on a dog's earlier
   recordings and scoring its later ones gives a pooled Spearman of 0.886 but a
   median per-dog Spearman of -0.05. The pooled figure mostly reflects

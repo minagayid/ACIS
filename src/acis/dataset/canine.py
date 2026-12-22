@@ -44,6 +44,8 @@ class CanineUnit:
     audio_path: str
     duration_ms: int
     has_barkseq_audio: bool
+    # Where the unit sits inside its parent bark sequence, 0.0 = first.
+    position_ratio: float = 0.0
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -58,6 +60,7 @@ class CanineUnit:
             "audio_path": self.audio_path,
             "duration_ms": self.duration_ms,
             "has_barkseq_audio": self.has_barkseq_audio,
+            "position_ratio": round(self.position_ratio, 6),
             "dataset_id": DATASET_ID,
             "dataset_license": DATASET_LICENSE,
         }
@@ -76,6 +79,7 @@ class CanineUnit:
             audio_path=str(data["audio_path"]),
             duration_ms=int(data["duration_ms"]),
             has_barkseq_audio=bool(data.get("has_barkseq_audio", False)),
+            position_ratio=float(data.get("position_ratio", 0.0)),
         )
 
 
@@ -126,6 +130,10 @@ def build_manifest(
                 audio_path=row["barkunit_audio"],
                 duration_ms=int(round(float(row["barkunit_duration_seconds"]) * 1000)),
                 has_barkseq_audio=row["has_barkseq_audio"] == "1",
+                position_ratio=(
+                    float(row["sub_bark_start_seconds"]) / float(row["barkseq_duration_seconds"])
+                    if float(row.get("barkseq_duration_seconds") or 0) > 0 else 0.0
+                ),
             )
             sink.write(json.dumps(unit.to_dict(), sort_keys=True) + "\n")
             written += 1

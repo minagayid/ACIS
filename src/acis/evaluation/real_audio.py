@@ -112,6 +112,13 @@ def _labels_for(units: list[CanineUnit], task: str) -> list[str]:
         return [unit.age_group for unit in units]
     if task == "breed":
         return [unit.breed for unit in units]
+    if task == "sequence_position":
+        # Where in its bark sequence the unit sits. This label varies within a
+        # dog, so a dog-disjoint split still leaves signal to learn.
+        return [
+            "start" if unit.position_ratio < 0.34 else ("end" if unit.position_ratio > 0.66 else "middle")
+            for unit in units
+        ]
     if task == "vocalization_type":
         # Every clip in this corpus is an annotated bark unit.
         return ["bark" for _ in units]

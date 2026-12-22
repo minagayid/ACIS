@@ -1,0 +1,568 @@
+{
+  "classification": {
+    "abstention_threshold": 0.6,
+    "aggregate": {
+      "audioset_concepts": {
+        "abstention_rate_mean": 0.850437,
+        "accuracy_mean": 0.389132,
+        "balanced_accuracy_mean": 0.346449,
+        "brier_mean": 0.702947,
+        "dog_level_accuracy_mean": 0.54,
+        "dog_level_macro_f1_mean": 0.261899,
+        "dogs_evaluated_mean": 10.0,
+        "macro_f1_mean": 0.303442,
+        "macro_f1_std": 0.01455,
+        "selective_accuracy_mean": 0.425744
+      },
+      "dsp_only": {
+        "abstention_rate_mean": 0.979605,
+        "accuracy_mean": 0.407887,
+        "balanced_accuracy_mean": 0.381286,
+        "brier_mean": 0.650516,
+        "dog_level_accuracy_mean": 0.5,
+        "dog_level_macro_f1_mean": 0.254359,
+        "dogs_evaluated_mean": 10.0,
+        "macro_f1_mean": 0.321591,
+        "macro_f1_std": 0.023524,
+        "selective_accuracy_mean": 0.752425
+      },
+      "fusion": {
+        "abstention_rate_mean": 0.749245,
+        "accuracy_mean": 0.404446,
+        "balanced_accuracy_mean": 0.373737,
+        "brier_mean": 0.686932,
+        "dog_level_accuracy_mean": 0.7,
+        "dog_level_macro_f1_mean": 0.428856,
+        "dogs_evaluated_mean": 10.0,
+        "macro_f1_mean": 0.324162,
+        "macro_f1_std": 0.010688,
+        "selective_accuracy_mean": 0.475715
+      },
+      "majority_baseline": {
+        "abstention_rate_mean": 0.0,
+        "accuracy_mean": 0.721084,
+        "balanced_accuracy_mean": 0.333333,
+        "brier_mean": 0.0,
+        "dog_level_accuracy_mean": 0.8,
+        "dog_level_macro_f1_mean": 0.295379,
+        "dogs_evaluated_mean": 10.0,
+        "macro_f1_mean": 0.279204,
+        "macro_f1_std": 0.006485,
+        "selective_accuracy_mean": 0.721084
+      },
+      "yamnet_embedding": {
+        "abstention_rate_mean": 0.772534,
+        "accuracy_mean": 0.374963,
+        "balanced_accuracy_mean": 0.360605,
+        "brier_mean": 0.695256,
+        "dog_level_accuracy_mean": 0.66,
+        "dog_level_macro_f1_mean": 0.399345,
+        "dogs_evaluated_mean": 10.0,
+        "macro_f1_mean": 0.307526,
+        "macro_f1_std": 0.015662,
+        "selective_accuracy_mean": 0.461374
+      }
+    },
+    "dogs": 50,
+    "embedding_model": "yamnet-audioset-v1",
+    "folds": 5,
+    "labels": [
+      "end",
+      "middle",
+      "start"
+    ],
+    "model_descriptions": {
+      "audioset_concepts": "521 AudioSet concept scores (pretrained)",
+      "dsp_only": "26 measured acoustic features",
+      "fusion": "measured features + YAMNet embedding",
+      "majority_baseline": "predict the most frequent training label",
+      "yamnet_embedding": "1024-d YAMNet penultimate embedding (pretrained)"
+    },
+    "per_fold": [
+      {
+        "audioset_concepts": {
+          "accuracy": 0.400064,
+          "dog_level_accuracy": 0.4,
+          "macro_f1": 0.322156
+        },
+        "dsp_only": {
+          "accuracy": 0.369216,
+          "dog_level_accuracy": 0.4,
+          "macro_f1": 0.317661
+        },
+        "fold": 1,
+        "fusion": {
+          "accuracy": 0.411632,
+          "dog_level_accuracy": 0.9,
+          "macro_f1": 0.337466
+        },
+        "held_out_dogs": 10,
+        "majority_label": "start",
+        "test_units": 3112,
+        "train_units": 10319,
+        "yamnet_embedding": {
+          "accuracy": 0.405848,
+          "dog_level_accuracy": 0.9,
+          "macro_f1": 0.333012
+        }
+      },
+      {
+        "audioset_concepts": {
+          "accuracy": 0.344273,
+          "dog_level_accuracy": 0.5,
+          "macro_f1": 0.292819
+        },
+        "dsp_only": {
+          "accuracy": 0.402545,
+          "dog_level_accuracy": 0.5,
+          "macro_f1": 0.31847
+        },
+        "fold": 2,
+        "fusion": {
+          "accuracy": 0.376088,
+          "dog_level_accuracy": 0.6,
+          "macro_f1": 0.317522
+        },
+        "held_out_dogs": 10,
+        "majority_label": "start",
+        "test_units": 2986,
+        "train_units": 10445,
+        "yamnet_embedding": {
+          "accuracy": 0.363697,
+          "dog_level_accuracy": 0.5,
+          "macro_f1": 0.306903
+        }
+      },
+      {
+        "audioset_concepts": {
+          "accuracy": 0.426277,
+          "dog_level_accuracy": 0.4,
+          "macro_f1": 0.306819
+        },
+        "dsp_only": {
+          "accuracy": 0.479124,
+          "dog_level_accuracy": 0.5,
+          "macro_f1": 0.355892
+        },
+        "fold": 3,
+        "fusion": {
+          "accuracy": 0.437372,
+          "dog_level_accuracy": 0.5,
+          "macro_f1": 0.335747
+        },
+        "held_out_dogs": 10,
+        "majority_label": "start",
+        "test_units": 3425,
+        "train_units": 10006,
+        "yamnet_embedding": {
+          "accuracy": 0.388905,
+          "dog_level_accuracy": 0.4,
+          "macro_f1": 0.314863
+        }
+      },
+      {
+        "audioset_concepts": {
+          "accuracy": 0.39006,
+          "dog_level_accuracy": 0.7,
+          "macro_f1": 0.313807
+        },
+        "dsp_only": {
+          "accuracy": 0.318901,
+          "dog_level_accuracy": 0.5,
+          "macro_f1": 0.283534
+        },
+        "fold": 4,
+        "fusion": {
+          "accuracy": 0.368223,
+          "dog_level_accuracy": 0.7,
+          "macro_f1": 0.310069
+        },
+        "held_out_dogs": 10,
+        "majority_label": "start",
+        "test_units": 2656,
+        "train_units": 10775,
+        "yamnet_embedding": {
+          "accuracy": 0.336973,
+          "dog_level_accuracy": 0.7,
+          "macro_f1": 0.292899
+        }
+      },
+      {
+        "audioset_concepts": {
+          "accuracy": 0.384984,
+          "dog_level_accuracy": 0.7,
+          "macro_f1": 0.281609
+        },
+        "dsp_only": {
+          "accuracy": 0.469649,
+          "dog_level_accuracy": 0.6,
+          "macro_f1": 0.332399
+        },
+        "fold": 5,
+        "fusion": {
+          "accuracy": 0.428914,
+          "dog_level_accuracy": 0.8,
+          "macro_f1": 0.320007
+        },
+        "held_out_dogs": 10,
+        "majority_label": "start",
+        "test_units": 1252,
+        "train_units": 12179,
+        "yamnet_embedding": {
+          "accuracy": 0.379393,
+          "dog_level_accuracy": 0.8,
+          "macro_f1": 0.289955
+        }
+      }
+    ],
+    "task": "sequence_position",
+    "units": 13431
+  },
+  "corpus": {
+    "citation": "A Data-driven Approach to the Longitudinal Study of Canine Vocal Pattern Development (ACM Multimedia 2025), https://dl.acm.org/doi/10.1145/3746027.3758175",
+    "dataset_id": "ArlingtonCL2/Canine-Age-Transition-Vocalization-Dataset",
+    "dogs": 50,
+    "dogs_with_audio": 50,
+    "embedding_model": "yamnet-audioset-v1",
+    "feature_set_version": "measured-audio-v1",
+    "license": "CC BY-NC-SA 4.0",
+    "units": 13431
+  },
+  "identity_control": {
+    "chance_top1": 0.02,
+    "chance_top5": 0.1,
+    "dogs": 50,
+    "held_out_sequences": 2549,
+    "macro_f1": 0.159992,
+    "task": "dog_identity_control",
+    "test_units": 3407,
+    "top1_accuracy": 0.221309,
+    "top5_accuracy": 0.5656,
+    "train_units": 10024
+  },
+  "longitudinal": {
+    "dogs_scored": 39,
+    "dogs_with_positive_spearman": 17,
+    "median_dog_spearman": -0.0531,
+    "per_dog": [
+      {
+        "age_span_months": 11.0,
+        "dog_index": 0.0,
+        "mae_months": 11.4917,
+        "spearman": 0.0453,
+        "test_units": 120.0
+      },
+      {
+        "age_span_months": 6.0,
+        "dog_index": 1.0,
+        "mae_months": 5.642,
+        "spearman": 0.1137,
+        "test_units": 40.0
+      },
+      {
+        "age_span_months": 34.0,
+        "dog_index": 2.0,
+        "mae_months": 127.8308,
+        "spearman": -0.0729,
+        "test_units": 305.0
+      },
+      {
+        "age_span_months": 6.0,
+        "dog_index": 3.0,
+        "mae_months": 16.2396,
+        "spearman": 0.4956,
+        "test_units": 12.0
+      },
+      {
+        "age_span_months": 21.0,
+        "dog_index": 4.0,
+        "mae_months": 11.2671,
+        "spearman": -0.2107,
+        "test_units": 12.0
+      },
+      {
+        "age_span_months": 12.0,
+        "dog_index": 5.0,
+        "mae_months": 14.3975,
+        "spearman": 0.1062,
+        "test_units": 32.0
+      },
+      {
+        "age_span_months": 40.0,
+        "dog_index": 6.0,
+        "mae_months": 13.5271,
+        "spearman": -0.199,
+        "test_units": 74.0
+      },
+      {
+        "age_span_months": 7.0,
+        "dog_index": 7.0,
+        "mae_months": 6.0671,
+        "spearman": 0.0322,
+        "test_units": 317.0
+      },
+      {
+        "age_span_months": 12.0,
+        "dog_index": 8.0,
+        "mae_months": 83.8423,
+        "spearman": -0.4239,
+        "test_units": 37.0
+      },
+      {
+        "age_span_months": 30.0,
+        "dog_index": 9.0,
+        "mae_months": 17.5769,
+        "spearman": 0.0614,
+        "test_units": 48.0
+      },
+      {
+        "age_span_months": 13.0,
+        "dog_index": 10.0,
+        "mae_months": 22.5235,
+        "spearman": -0.4602,
+        "test_units": 44.0
+      },
+      {
+        "age_span_months": 19.0,
+        "dog_index": 11.0,
+        "mae_months": 5.7594,
+        "spearman": 0.0959,
+        "test_units": 17.0
+      },
+      {
+        "age_span_months": 1.0,
+        "dog_index": 12.0,
+        "mae_months": 7.2185,
+        "spearman": -0.18,
+        "test_units": 142.0
+      },
+      {
+        "age_span_months": 6.0,
+        "dog_index": 13.0,
+        "mae_months": 9.7931,
+        "spearman": -0.1799,
+        "test_units": 29.0
+      },
+      {
+        "age_span_months": 7.0,
+        "dog_index": 14.0,
+        "mae_months": 16.4834,
+        "spearman": -0.0748,
+        "test_units": 22.0
+      },
+      {
+        "age_span_months": 1.0,
+        "dog_index": 15.0,
+        "mae_months": 4.4941,
+        "spearman": -0.2121,
+        "test_units": 19.0
+      },
+      {
+        "age_span_months": 8.0,
+        "dog_index": 16.0,
+        "mae_months": 4.9446,
+        "spearman": 0.021,
+        "test_units": 12.0
+      },
+      {
+        "age_span_months": 7.0,
+        "dog_index": 17.0,
+        "mae_months": 25.2848,
+        "spearman": -0.2817,
+        "test_units": 104.0
+      },
+      {
+        "age_span_months": 6.0,
+        "dog_index": 18.0,
+        "mae_months": 9.637,
+        "spearman": -0.5921,
+        "test_units": 16.0
+      },
+      {
+        "age_span_months": 21.0,
+        "dog_index": 19.0,
+        "mae_months": 22.7947,
+        "spearman": 0.0008,
+        "test_units": 296.0
+      },
+      {
+        "age_span_months": 23.0,
+        "dog_index": 20.0,
+        "mae_months": 14.6069,
+        "spearman": 0.0463,
+        "test_units": 161.0
+      },
+      {
+        "age_span_months": 16.0,
+        "dog_index": 21.0,
+        "mae_months": 10.466,
+        "spearman": -0.3205,
+        "test_units": 32.0
+      },
+      {
+        "age_span_months": 29.0,
+        "dog_index": 22.0,
+        "mae_months": 25.4948,
+        "spearman": 0.0159,
+        "test_units": 148.0
+      },
+      {
+        "age_span_months": 6.0,
+        "dog_index": 23.0,
+        "mae_months": 11.1105,
+        "spearman": 0.415,
+        "test_units": 27.0
+      },
+      {
+        "age_span_months": 9.0,
+        "dog_index": 24.0,
+        "mae_months": 4.9066,
+        "spearman": -0.033,
+        "test_units": 95.0
+      },
+      {
+        "age_span_months": 4.0,
+        "dog_index": 25.0,
+        "mae_months": 12.0144,
+        "spearman": -0.2499,
+        "test_units": 24.0
+      },
+      {
+        "age_span_months": 9.0,
+        "dog_index": 26.0,
+        "mae_months": 25.1389,
+        "spearman": -0.0165,
+        "test_units": 14.0
+      },
+      {
+        "age_span_months": 41.0,
+        "dog_index": 27.0,
+        "mae_months": 43.1371,
+        "spearman": 0.1302,
+        "test_units": 121.0
+      },
+      {
+        "age_span_months": 11.0,
+        "dog_index": 28.0,
+        "mae_months": 8.524,
+        "spearman": -0.0741,
+        "test_units": 522.0
+      },
+      {
+        "age_span_months": 4.0,
+        "dog_index": 29.0,
+        "mae_months": 6.6323,
+        "spearman": -0.1372,
+        "test_units": 255.0
+      },
+      {
+        "age_span_months": 9.0,
+        "dog_index": 30.0,
+        "mae_months": 10.386,
+        "spearman": -0.0533,
+        "test_units": 61.0
+      },
+      {
+        "age_span_months": 33.0,
+        "dog_index": 31.0,
+        "mae_months": 17.5039,
+        "spearman": -0.0531,
+        "test_units": 597.0
+      },
+      {
+        "age_span_months": 49.0,
+        "dog_index": 32.0,
+        "mae_months": 41.1923,
+        "spearman": 0.1727,
+        "test_units": 140.0
+      },
+      {
+        "age_span_months": 6.0,
+        "dog_index": 33.0,
+        "mae_months": 7.4828,
+        "spearman": -0.4909,
+        "test_units": 45.0
+      },
+      {
+        "age_span_months": 18.0,
+        "dog_index": 34.0,
+        "mae_months": 8.9273,
+        "spearman": 0.1631,
+        "test_units": 76.0
+      },
+      {
+        "age_span_months": 14.0,
+        "dog_index": 35.0,
+        "mae_months": 10.7284,
+        "spearman": 0.0572,
+        "test_units": 594.0
+      },
+      {
+        "age_span_months": 6.0,
+        "dog_index": 36.0,
+        "mae_months": 10.4842,
+        "spearman": -0.1011,
+        "test_units": 587.0
+      },
+      {
+        "age_span_months": 5.0,
+        "dog_index": 37.0,
+        "mae_months": 15.1904,
+        "spearman": -0.0793,
+        "test_units": 118.0
+      },
+      {
+        "age_span_months": 40.0,
+        "dog_index": 38.0,
+        "mae_months": 17.4589,
+        "spearman": 0.1442,
+        "test_units": 39.0
+      }
+    ],
+    "pooled_mae_months": 21.117,
+    "pooled_mean_baseline_mae_months": 41.584,
+    "pooled_spearman": 0.8858,
+    "task": "longitudinal_age_tracking",
+    "test_units": 5371
+  },
+  "regression": {
+    "alpha": 10.0,
+    "baseline_mae_months_mean": 42.395,
+    "folds": 5,
+    "mae_months_mean": 45.952,
+    "per_fold": [
+      {
+        "baseline_mae_months": 40.1056,
+        "mae_months": 43.5885,
+        "spearman": -0.0155,
+        "test_units": 3112.0
+      },
+      {
+        "baseline_mae_months": 73.9142,
+        "mae_months": 74.0858,
+        "spearman": 0.0242,
+        "test_units": 2986.0
+      },
+      {
+        "baseline_mae_months": 24.476,
+        "mae_months": 33.043,
+        "spearman": -0.0075,
+        "test_units": 3425.0
+      },
+      {
+        "baseline_mae_months": 46.546,
+        "mae_months": 45.3214,
+        "spearman": -0.0017,
+        "test_units": 2656.0
+      },
+      {
+        "baseline_mae_months": 26.9353,
+        "mae_months": 33.7192,
+        "spearman": 0.0001,
+        "test_units": 1252.0
+      }
+    ],
+    "spearman_mean": -0.0001,
+    "task": "age_months_regression"
+  }
+}
