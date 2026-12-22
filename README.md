@@ -132,6 +132,13 @@ test on species B" with one species would be a fiction.
 
 ### Giant otter function baseline (one species, clip-level folds)
 
+**Read the number and the caveat together:** these are clip-level folds on 441
+clips, and the otter collection carries no session or individual key, so unlike
+the dog-disjoint protocol above this split does not hold out a caller or a
+session. The scores therefore overstate generalisation to new animals. They are
+above a shuffled-label control (macro-F1 0.054), so the signal is real; they are
+not comparable to the canine numbers.
+
 | Model | Macro-F1 | Accuracy | Balanced accuracy |
 | --- | ---: | ---: | ---: |
 | majority baseline | 0.006 | 0.068 | 0.048 |
@@ -141,11 +148,9 @@ test on species B" with one species would be a fiction.
 | fusion | 0.428 | 0.474 | 0.460 |
 | shuffled-label control (embedding) | 0.054 | - | - |
 
-Two things worth reading carefully. Measured spectral features beat the pretrained
-embedding on this set, which is the opposite of the canine result and is what a
-441-clip, 21-class problem with short calls looks like. And the collection carries
-no session or individual key, so these are clip-level folds, which overstate
-generalisation compared with the dog-disjoint protocol used above.
+Measured spectral features beat the pretrained embedding on this set, which is the
+opposite of the canine result and is what a 441-clip, 21-class problem with short
+calls looks like.
 
 Full tables: [`evaluations/multispecies-report.md`](evaluations/multispecies-report.md).
 
