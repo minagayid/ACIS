@@ -210,6 +210,131 @@ def command_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+
+def command_measure(args: argparse.Namespace) -> int:
+    """Measure real audio with the same feature definitions the models use."""
+
+    from acis.audio.dsp import FEATURE_SET_VERSION, measure_features
+    from acis.audio.wav import read_wav
+
+    path = Path(args.audio)
+    clip = read_wav(path, target_rate_hz=args.sample_rate)
+    features = measure_features(clip.samples, clip.sample_rate_hz)
+    payload: dict[str, Any] = {
+        "audio": str(path),
+        "duration_ms": clip.duration_ms,
+        "sample_rate_hz": clip.sample_rate_hz,
+        "feature_set_version": FEATURE_SET_VERSION,
+        "features": features,
+    }
+    if args.model:
+        from acis.audio.embedding import YamNetEmbedder
+
+        embedder = YamNetEmbedder(args.model, args.labels)
+        result = embedder.embed(clip.samples, clip.sample_rate_hz)
+        payload["embedding_model"] = result.model_name
+        payload["embedding_dimension"] = len(result.embedding)
+        payload["audioset_top_classes"] = result.top_classes(args.top_k)
+    print(json.dumps(payload, indent=2))
+    return 0
+
+
+def command_extract(args: argparse.Namespace) -> int:
+    from acis.audio.embedding import YamNetEmbedder
+    from acis.dataset.canine import build_manifest, read_manifest
+    from acis.features.extract import extract_corpus
+
+    if args.build_manifest:
+        summary = build_manifest(
+            args.metadata,
+            args.manifest,
+            dog_range=tuple(args.dog_range) if args.dog_range else None,
+            limit=args.manifest_limit,
+        )
+        print(json.dumps({"manifest": summary}, indent=2), flush=True)
+    units = read_manifest(args.manifest)
+    embedder = None
+    if args.model:
+        embedder = YamNetEmbedder(args.model, args.labels)
+    stats = extract_corpus(
+        units,
+        args.audio_root,
+        args.features_dir,
+        embedder=embedder,
+        limit=args.limit,
+    )
+    print(json.dumps(stats, indent=2))
+    return 0
+
+
+def command_eval_canine(args: argparse.Namespace) -> int:
+    from acis.dataset.canine import DATASET_CITATION, DATASET_ID, DATASET_LICENSE
+    from acis.evaluation.real_audio import (
+        evaluate_age_regression,
+        evaluate_classification,
+        evaluate_identity_control,
+        evaluate_longitudinal_age,
+        load_corpus,
+        render_real_report,
+        write_json,
+    )
+
+    dataset = load_corpus(args.manifest, args.features_dir)
+    classification = evaluate_classification(
+        dataset,
+        task=args.task,
+        folds=args.folds,
+        epochs=args.epochs,
+        abstention_threshold=args.abstention_threshold,
+    )
+    regression = evaluate_age_regression(dataset, folds=args.folds)
+    identity = evaluate_identity_control(dataset)
+    longitudinal = evaluate_longitudinal_age(dataset)
+    payload = {
+        "corpus": {
+            "dataset_id": DATASET_ID,
+            "license": DATASET_LICENSE,
+            "citation": DATASET_CITATION,
+            "units": len(dataset.segment_ids),
+            "dogs": len({unit.dog_id for unit in dataset.units}),
+            "dogs_with_audio": len({unit.dog_id for unit in dataset.units}),
+            "embedding_model": dataset.embedding_model,
+            "feature_set_version": "measured-audio-v1",
+        },
+        "classification": classification,
+        "regression": regression,
+        "identity_control": identity,
+        "longitudinal": longitudinal,
+    }
+    write_json(args.metrics_output, payload)
+    report = render_real_report(payload)
+    write_report(args.output, report)
+    print(json.dumps({
+        "report": args.output,
+        "metrics": args.metrics_output,
+        "units": len(dataset.segment_ids),
+        "aggregate": classification["aggregate"],
+        "regression": {key: regression[key] for key in ("mae_months_mean", "baseline_mae_months_mean", "spearman_mean")},
+        "identity_control": {key: identity[key] for key in ("top1_accuracy", "top5_accuracy", "chance_top1", "chance_top5")},
+        "longitudinal": {key: longitudinal.get(key) for key in ("dogs_scored", "pooled_spearman", "pooled_mae_months", "median_dog_spearman")},
+    }, indent=2))
+    return 0
+
+
+def command_lm(args: argparse.Namespace) -> int:
+    from acis.dataset.canine import read_manifest
+    from acis.nlp.evaluate import evaluate_transcript_lm, render_lm_report
+
+    units = read_manifest(args.manifest)
+    payload = evaluate_transcript_lm(units, folds=args.folds, order=args.order, epochs=args.epochs)
+    write_report(args.output, render_lm_report(payload))
+    Path(args.metrics_output).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.metrics_output).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"report": args.output, "metrics": args.metrics_output, "aggregate": payload["aggregate"], "vocabulary": payload["vocabulary"]}, indent=2))
+    return 0
+
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="ACIS Context Lab local research tools")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -243,6 +368,47 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--allow-exclusions", action="store_true", help="explicitly skip multi-label and unknown annotations")
     serve.add_argument("--allow-unsafe-host", action="store_true", help="allow binding beyond loopback; unauthenticated")
     serve.set_defaults(handler=command_serve)
+
+    measure = subparsers.add_parser("measure", help="measure acoustic features from a real WAV file")
+    measure.add_argument("--audio", required=True, help="path to a WAV file")
+    measure.add_argument("--sample-rate", type=int, default=16000)
+    measure.add_argument("--model", help="optional YAMNet tflite model for embeddings")
+    measure.add_argument("--labels", help="YAMNet label map (JSON)")
+    measure.add_argument("--top-k", type=int, default=5)
+    measure.set_defaults(handler=command_measure)
+
+    extract = subparsers.add_parser("extract", help="measure features and embeddings for a corpus")
+    extract.add_argument("--manifest", required=True)
+    extract.add_argument("--audio-root", required=True)
+    extract.add_argument("--features-dir", required=True)
+    extract.add_argument("--model")
+    extract.add_argument("--labels")
+    extract.add_argument("--limit", type=int)
+    extract.add_argument("--build-manifest", action="store_true", help="rebuild the manifest from the dataset metadata table")
+    extract.add_argument("--metadata")
+    extract.add_argument("--dog-range", nargs=2, type=int, metavar=("LOW", "HIGH"))
+    extract.add_argument("--manifest-limit", type=int)
+    extract.set_defaults(handler=command_extract)
+
+    eval_canine = subparsers.add_parser("eval-canine", help="dog-disjoint evaluation on the real canine corpus")
+    eval_canine.add_argument("--manifest", required=True)
+    eval_canine.add_argument("--features-dir", required=True)
+    eval_canine.add_argument("--output", default="evaluations/real-report.md")
+    eval_canine.add_argument("--metrics-output", default="evaluations/real-metrics.json")
+    eval_canine.add_argument("--task", default="age_group", choices=["age_group", "breed"])
+    eval_canine.add_argument("--folds", type=int, default=5)
+    eval_canine.add_argument("--epochs", type=int, default=150)
+    eval_canine.add_argument("--abstention-threshold", type=float, default=0.6)
+    eval_canine.set_defaults(handler=command_eval_canine)
+
+    lm = subparsers.add_parser("lm", help="language models over bark-unit transcripts")
+    lm.add_argument("--manifest", required=True)
+    lm.add_argument("--output", default="evaluations/language-model-report.md")
+    lm.add_argument("--metrics-output", default="evaluations/language-model-metrics.json")
+    lm.add_argument("--folds", type=int, default=5)
+    lm.add_argument("--order", type=int, default=3)
+    lm.add_argument("--epochs", type=int, default=30)
+    lm.set_defaults(handler=command_lm)
     return parser
 
 

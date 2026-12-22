@@ -237,9 +237,15 @@ def evaluate_classification(
         test_truth = _labels_for(test_set.units, task)
         majority = _majority(train_truth)
         majority_pred = [majority] * len(test_truth)
-        per_model["majority_baseline"].append(
-            _summarise(test_truth, majority_pred, np.zeros((len(test_truth), 0)), label_names, threshold=0.0)
-        )
+        majority_summary = _summarise(test_truth, majority_pred, np.zeros((len(test_truth), 0)), label_names, threshold=0.0)
+        dog_truth = []
+        for dog in sorted({unit.dog_id for unit in test_set.units}):
+            indices = [index for index, unit in enumerate(test_set.units) if unit.dog_id == dog]
+            dog_truth.append(test_truth[indices[0]])
+        majority_summary["dog_level_accuracy"] = float(np.mean([value == majority for value in dog_truth])) if dog_truth else 0.0
+        majority_summary["dog_level_macro_f1"] = macro_f1(dog_truth, [majority] * len(dog_truth), label_names)
+        majority_summary["dogs_evaluated"] = float(len(dog_truth))
+        per_model["majority_baseline"].append(majority_summary)
         fold_entry: dict[str, object] = {
             "fold": fold_number,
             "held_out_dogs": len(held_out_dogs),
@@ -335,6 +341,117 @@ def evaluate_age_regression(
     }
 
 
+def evaluate_identity_control(
+    dataset: CorpusDataset,
+    *,
+    heldout_fraction: float = 0.25,
+    epochs: int = 120,
+    learning_rate: float = 0.08,
+    l2: float = 1e-3,
+    seed: int = 20261222,
+) -> dict[str, object]:
+    """Can the embedding tell individual dogs apart?
+
+    This is the shortcut diagnostic the repository's roadmap asks for. If the
+    representation cannot separate dogs at all, every cross-dog result is noise.
+    Whole bark sequences (sessions) are held out, never single clips, so the
+    score is not a near-duplicate lookup.
+    """
+
+    units = dataset.units
+    labels = [unit.dog_id for unit in units]
+    dogs = sorted(set(labels))
+    sessions = sorted({unit.recording_id for unit in units})
+    held_out_sessions = {
+        session for index, session in enumerate(sessions) if (index * 7919) % 100 < int(heldout_fraction * 100)
+    }
+    test_index = [index for index, unit in enumerate(units) if unit.recording_id in held_out_sessions]
+    train_index = [index for index, unit in enumerate(units) if unit.recording_id not in held_out_sessions]
+    if len(test_index) < len(dogs) or len(train_index) < len(dogs):
+        raise ValueError("not enough held-out sessions for the identity control")
+    model = SoftmaxRegression(epochs=epochs, learning_rate=learning_rate, l2=l2, seed=seed)
+    model.fit(dataset.embeddings[train_index].tolist(), [labels[i] for i in train_index])
+    probabilities = model.predict_proba(dataset.embeddings[test_index].tolist())
+    truth = [labels[i] for i in test_index]
+    predicted = [model.labels[int(row.argmax())] for row in probabilities]
+    top5 = np.argsort(probabilities, axis=1)[:, -5:]
+    top5_hits = sum(truth[row] in {model.labels[int(column)] for column in top5[row]} for row in range(len(truth)))
+    return {
+        "task": "dog_identity_control",
+        "dogs": len(dogs),
+        "train_units": len(train_index),
+        "test_units": len(test_index),
+        "held_out_sequences": len(held_out_sessions),
+        "top1_accuracy": round(float(np.mean([a == b for a, b in zip(truth, predicted)])), 6),
+        "top5_accuracy": round(top5_hits / len(truth), 6),
+        "chance_top1": round(1.0 / len(dogs), 6),
+        "chance_top5": round(min(1.0, 5.0 / len(dogs)), 6),
+        "macro_f1": round(macro_f1(truth, predicted, dogs), 6),
+    }
+
+
+def evaluate_longitudinal_age(
+    dataset: CorpusDataset,
+    *,
+    train_fraction: float = 0.6,
+    alpha: float = 10.0,
+) -> dict[str, object]:
+    """Track a dog's age over its own life, training on its earlier recordings.
+
+    Cross-dog age prediction is hard; within-dog tracking is the question the
+    corpus was collected for. For each dog, the earliest recordings train the
+    model and the later ones are scored, so the test is extrapolation forward in
+    that dog's life, not a random clip split.
+    """
+
+    ages = np.asarray([unit.age_months for unit in dataset.units], dtype=np.float64)
+    per_dog: dict[str, list[int]] = {}
+    for index, unit in enumerate(dataset.units):
+        per_dog.setdefault(unit.dog_id, []).append(index)
+    pooled_truth: list[float] = []
+    pooled_predicted: list[float] = []
+    per_dog_scores: list[dict[str, float]] = []
+    for dog, indices in sorted(per_dog.items()):
+        ordered = sorted(indices, key=lambda index: (ages[index], dataset.units[index].recording_id, index))
+        cut = max(1, int(len(ordered) * train_fraction))
+        if len(ordered) - cut < 3:
+            continue
+        train, test = ordered[:cut], ordered[cut:]
+        if len({ages[i] for i in train}) < 2:
+            continue
+        model = RidgeRegression(alpha=alpha).fit(dataset.embeddings[train].tolist(), ages[train].tolist())
+        predicted = model.predict(dataset.embeddings[test].tolist())
+        truth = ages[test]
+        pooled_truth.extend(truth.tolist())
+        pooled_predicted.extend(predicted.tolist())
+        if len(test) >= 10 and len({truth.tolist()[0]}) >= 1:
+            per_dog_scores.append(
+                {
+                    "dog_index": float(len(per_dog_scores)),
+                    "mae_months": float(np.mean(np.abs(predicted - truth))),
+                    "spearman": spearman_correlation(predicted.tolist(), truth.tolist()),
+                    "test_units": float(len(test)),
+                    "age_span_months": float(truth.max() - truth.min()),
+                }
+            )
+    if not pooled_truth:
+        return {"task": "longitudinal_age_tracking", "dogs_scored": 0}
+    baseline = np.full(len(pooled_truth), float(np.mean(pooled_truth)))
+    return {
+        "task": "longitudinal_age_tracking",
+        "dogs_scored": len(per_dog_scores),
+        "test_units": len(pooled_truth),
+        "pooled_spearman": round(spearman_correlation(pooled_predicted, pooled_truth), 4),
+        "pooled_mae_months": round(float(np.mean(np.abs(np.asarray(pooled_predicted) - np.asarray(pooled_truth)))), 3),
+        "pooled_mean_baseline_mae_months": round(float(np.mean(np.abs(baseline - np.asarray(pooled_truth)))), 3),
+        "median_dog_spearman": round(float(np.median([row["spearman"] for row in per_dog_scores])), 4) if per_dog_scores else 0.0,
+        "dogs_with_positive_spearman": sum(1 for row in per_dog_scores if row["spearman"] > 0),
+        "per_dog": [
+            {key: round(value, 4) for key, value in row.items()} for row in per_dog_scores[:50]
+        ],
+    }
+
+
 def render_real_report(payload: dict[str, object]) -> str:
     """Markdown report for a real-audio evaluation run."""
 
@@ -380,10 +497,22 @@ def render_real_report(payload: dict[str, object]) -> str:
         )
         for entry in classification["per_fold"]
     ]
+    identity = payload.get("identity_control", {})
+    longitudinal = payload.get("longitudinal", {})
     regression_lines = "\n".join(
         f"| {row['test_units']:.0f} | {row['mae_months']:.1f} | {row['baseline_mae_months']:.1f} | {row['spearman']:.3f} |"
         for row in regression["per_fold"]
     )
+    identity_top1 = identity.get("top1_accuracy", 0.0)
+    identity_top5 = identity.get("top5_accuracy", 0.0)
+    identity_chance1 = identity.get("chance_top1", 0.0)
+    identity_chance5 = identity.get("chance_top5", 0.0)
+    identity_dogs = identity.get("dogs", 0)
+    long_spearman = longitudinal.get("pooled_spearman", 0.0)
+    long_median = longitudinal.get("median_dog_spearman", 0.0)
+    long_positive = longitudinal.get("dogs_with_positive_spearman", 0)
+    long_dogs = longitudinal.get("dogs_scored", 0)
+    long_mae = longitudinal.get("pooled_mae_months", 0.0)
     return f"""# ACIS real-audio evaluation
 
 Dataset: {corpus['dataset_id']} ({corpus['license']})
@@ -418,6 +547,12 @@ Abstention uses a confidence threshold of {classification['abstention_threshold'
 {regression_lines}
 
 Mean over folds: MAE {regression['mae_months_mean']:.1f} months vs {regression['baseline_mae_months_mean']:.1f} for predicting the training mean; Spearman {regression['spearman_mean']:.3f}.
+
+## Controls
+
+Dog identity control (whole bark sequences held out, 50-way): top-1 {identity_top1:.3f}, top-5 {identity_top5:.3f} against chance {identity_chance1:.3f} / {identity_chance5:.3f} over {identity_dogs} dogs. This is the shortcut diagnostic: without it, a cross-dog result could be noise.
+
+Longitudinal age tracking (train on a dog's earlier recordings, score its later ones): pooled Spearman {long_spearman:.3f}, median per-dog Spearman {long_median:.3f}, {long_positive} of {long_dogs} dogs positive; pooled MAE {long_mae:.1f} months.
 
 ## What would change the conclusion
 

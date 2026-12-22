@@ -13,7 +13,10 @@ It does **not** translate animal language, infer private emotions, or generate a
 - Separate recording and annotation contracts with provenance.
 - JSONL examples that are safe to commit because they contain metadata only, not recordings.
 - WAV validation and interval checks.
-- Deterministic acoustic feature extraction from supplied measurements.
+- Deterministic acoustic feature extraction measured from real WAV audio.
+- Pretrained YAMNet (AudioSet) embeddings and concept scores behind a small interface.
+- A real-corpus track: dog-disjoint evaluation on 13k bark units from a public dataset.
+- Language models over symbolic bark-unit transcripts, with an order-shuffled control.
 - Animal/session/site-aware splits to reduce leakage.
 - A transparent nearest-centroid baseline with threshold-based abstention.
 - Nearest-example retrieval so predictions are inspectable.
@@ -73,7 +76,43 @@ curl http://127.0.0.1:8080/v1/examples/seg_0001
 
 The service is intentionally local and in-memory. It is an API boundary for experiments, not a production deployment.
 
-The fixture service consumes the six acoustic summaries supplied in the annotation JSONL. It does not read WAV bytes or infer features directly from audio yet. Start it with `--allow-synthetic` only for a contract demo; use `--model` with an artifact trained from a separate training manifest for a real holdout workflow.
+The contract demo still consumes the six acoustic summaries supplied in the
+annotation JSONL. Real audio is measured by `acis.audio` instead: see
+[`docs/real-audio.md`](docs/real-audio.md) for the pipeline, the corpus and the
+measured results. Start the service with `--allow-synthetic` only for a contract
+demo; use `--model` with an artifact trained from a separate training manifest
+for a real holdout workflow.
+
+## Real audio in four commands
+
+```bash
+python scripts/fetch_models.py                       # YAMNet, 16 MB, Apache-2.0
+python -m acis.cli measure --audio clip.wav \
+  --model data/models/yamnet/yamnet.tflite --labels data/models/yamnet/labels.txt
+
+python scripts/fetch_canine.py --dogs 76-125         # public corpus, not committed
+python -m acis.cli eval-canine --manifest data/canine/manifest.jsonl \
+  --features-dir data/canine/features                # dog-disjoint evaluation
+python -m acis.cli lm --manifest data/canine/manifest.jsonl   # transcript language models
+```
+
+`pip install -e ".[audio,embedding]"` adds numpy and a TFLite runtime; without
+them the standard-library contracts and tests still run.
+
+## What the real corpus showed
+
+On 13,431 real bark units from 50 dogs, with whole dogs held out:
+
+- the YAMNet embedding separates individual dogs (50-way top-1 22.1%, top-5
+  56.6% against 2% / 10% chance), so the representation is informative;
+- bark-unit symbol sequences are predictable: trigram perplexity 2.88 against
+  13.33 for a unigram model, and 7.18 once token order is shuffled;
+- age group does **not** transfer across dogs from a single bark unit
+  (macro-F1 0.159 against 0.102 for the majority baseline, dog-level accuracy
+  0.20-0.22 against 0.26).
+
+The negative result is reported as a negative result. Details and caveats:
+[`docs/real-audio.md`](docs/real-audio.md).
 
 ## Repository layout
 
@@ -113,7 +152,7 @@ The test suite uses only the Python standard library. Optional development tooli
 ## Scope roadmap
 
 1. Freeze an annotation ontology and collect a consented, subject-disjoint dog corpus.
-2. Replace measured-feature fixtures with a canonical audio preprocessing pipeline.
+2. ~~Replace measured-feature fixtures with a canonical audio preprocessing pipeline.~~ Done: `acis.audio` measures real WAV files and adds pretrained embeddings.
 3. Add independent annotators, agreement statistics, and negative/background windows.
 4. Add device/site holdouts and shortcut-learning diagnostics.
 5. Add calibrated models and out-of-distribution monitoring after the data contract is stable.
