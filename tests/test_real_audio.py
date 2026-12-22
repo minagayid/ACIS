@@ -95,15 +95,8 @@ class RealAudioTests(unittest.TestCase):
         self.assertLess(error, 0.5)
 
 
-class LanguageModelTests(unittest.TestCase):
-    def test_ngram_prefers_structure_over_uniform(self) -> None:
-        from acis.nlp.ngram import NGramLanguageModel
-
-        sequences = [["1", "1", "3", "3"], ["1", "1", "3", "3"], ["2", "9", "2", "9"]]
-        unigram = NGramLanguageModel(order=1).fit(sequences)
-        trigram = NGramLanguageModel(order=3).fit(sequences)
-        held_out = [["1", "1", "3", "3"]]
-        self.assertLess(trigram.perplexity(held_out), unigram.perplexity(held_out))
+class TranscriptTests(unittest.TestCase):
+    """Tokenization and corpus statistics need no optional dependency."""
 
     def test_transcript_statistics_and_shuffle_control(self) -> None:
         from acis.nlp.transcripts import corpus_statistics, shuffled
@@ -132,6 +125,19 @@ class LanguageModelTests(unittest.TestCase):
             has_barkseq_audio=True,
         )
         self.assertEqual(CanineUnit.from_dict(unit.to_dict()), unit)
+
+
+@unittest.skipUnless(HAVE_NUMPY, "audio extra (numpy) is not installed")
+class LanguageModelTests(unittest.TestCase):
+    def test_ngram_prefers_structure_over_uniform(self) -> None:
+        from acis.nlp.ngram import NGramLanguageModel
+
+        sequences = [["1", "1", "3", "3"], ["1", "1", "3", "3"], ["2", "9", "2", "9"]]
+        unigram = NGramLanguageModel(order=1).fit(sequences)
+        trigram = NGramLanguageModel(order=3).fit(sequences)
+        held_out = [["1", "1", "3", "3"]]
+        self.assertLess(trigram.perplexity(held_out), unigram.perplexity(held_out))
+
 
 
 if __name__ == "__main__":
