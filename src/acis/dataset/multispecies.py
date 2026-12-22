@@ -198,6 +198,7 @@ class ManifestStats:
     per_source: dict[str, int] = field(default_factory=dict)
     per_label: dict[str, int] = field(default_factory=dict)
     missing_labels: int = 0
+    duplicates_dropped: int = 0
     sources: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, object]:
@@ -206,6 +207,7 @@ class ManifestStats:
             "per_source": self.per_source,
             "per_label": dict(sorted(self.per_label.items(), key=lambda item: -item[1])),
             "missing_labels": self.missing_labels,
+            "duplicates_dropped": self.duplicates_dropped,
             "sources": self.sources,
         }
 
@@ -224,6 +226,7 @@ def build_manifest(
     output_jsonl.parent.mkdir(parents=True, exist_ok=True)
     emitters = read_bat_emitters(bat_annotations_csv) if bat_annotations_csv else {}
     stats = ManifestStats()
+    seen_hashes: dict[str, str] = {}
     with output_jsonl.open("w", encoding="utf-8") as sink:
         for source in SOURCES:
             if not source.enabled and not include_unverified:
@@ -246,6 +249,15 @@ def build_manifest(
                 if label is None:
                     stats.missing_labels += 1
                     continue
+                digest = sha256_file(path)
+                if digest in seen_hashes:
+                    # The otter collection ships every recording twice, once with
+                    # spaces and once with underscores in the filename. Identical
+                    # bytes under two names would leak the same clip into both
+                    # sides of a split, so the duplicate is dropped and counted.
+                    stats.duplicates_dropped += 1
+                    continue
+                seen_hashes[digest] = name
                 row = {
                     "clip_id": f"{source.key}:{name}",
                     "source": source.key,
@@ -258,7 +270,7 @@ def build_manifest(
                     "licence_evidence": source.licence_evidence,
                     "redistribution": source.redistribution,
                     "audio_path": f"{source.hf_config}/{name}",
-                    "sha256": sha256_file(path),
+                    "sha256": digest,
                     "bytes": path.stat().st_size,
                 }
                 sink.write(json.dumps(row, sort_keys=True) + "\n")

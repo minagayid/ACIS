@@ -52,9 +52,28 @@ it is simply not usable until someone establishes the terms.
 `clip_id`, `source`, `species`, `label`, `label_kind`, `licence`, `licence_url`,
 `licence_evidence`, `redistribution`, `audio_path`, `sha256`, `bytes`.
 
+### Duplicates and label count, stated explicitly
+
+The otter collection stores every recording **twice**, once with spaces in the
+filename (`Audio S001_bark.wav`) and once with underscores (`Audio_S001_bark.wav`).
+The bytes are identical, so the manifest builder hashes each file and drops the
+second copy: 882 files in, 441 unique clips out, 441 duplicates dropped. Without
+that step the same recording would sit on both sides of a split and inflate every
+score.
+
+The published description of the corpus reports 22 vocalization types. This copy
+contains **21 distinct types**. The filename variants above are not the reason -
+they are the same 21 types written twice - so one type described in the paper is
+absent from this release, and I am not naming which one because I have not read
+the paper's table. The 21 types present are: bark, begging call, begging scream,
+begging scream gradation, close call, contact call, contact call gradation,
+ascending scream, growl, hah, hum, hum gradation, hum short, isolation call,
+snort, suckling call, underwater call, wavering scream, whine, whistle, whistle
+double.
+
 Current state (fetched, not committed):
 
-- 882 giant otter clips, 22 function labels, CC BY 4.0, 882 distinct SHA-256 hashes;
+- 441 unique giant otter clips over 21 function labels, CC BY 4.0, one SHA-256 per clip;
 - macaque audio is fetched and clean (CC0) but its label column is unresolved, so
   it is excluded from the manifest until the upstream annotation file is read;
 - bats are declared but not fetched: the HF mirror is 2.2 GB and the archive zip

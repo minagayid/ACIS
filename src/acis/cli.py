@@ -335,6 +335,28 @@ def command_lm(args: argparse.Namespace) -> int:
 
 
 
+def command_eval_multispecies(args: argparse.Namespace) -> int:
+    from acis.audio.embedding import YamNetEmbedder
+    from acis.evaluation.multispecies import embed_manifest, evaluate_labels, render_report
+
+    embedder = YamNetEmbedder(args.model, args.labels)
+    clipset = embed_manifest(args.manifest, args.audio_root, embedder)
+    payload = evaluate_labels(clipset, folds=args.folds, epochs=args.epochs, abstention_threshold=args.abstention_threshold)
+    Path(args.output).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.output).write_text(render_report(payload), encoding="utf-8")
+    Path(args.metrics_output).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.metrics_output).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "report": args.output,
+        "metrics": args.metrics_output,
+        "clips": payload["clips"],
+        "labels": len(payload["labels"]),
+        "aggregate": payload["aggregate"],
+        "shuffled_label_control": payload["shuffled_label_control"],
+    }, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="ACIS Context Lab local research tools")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -409,6 +431,18 @@ def build_parser() -> argparse.ArgumentParser:
     lm.add_argument("--order", type=int, default=3)
     lm.add_argument("--epochs", type=int, default=30)
     lm.set_defaults(handler=command_lm)
+
+    multi = subparsers.add_parser("eval-multispecies", help="labelled baseline on the multi-species manifest")
+    multi.add_argument("--manifest", required=True)
+    multi.add_argument("--audio-root", required=True)
+    multi.add_argument("--model", required=True)
+    multi.add_argument("--labels", required=True)
+    multi.add_argument("--output", default="evaluations/multispecies-report.md")
+    multi.add_argument("--metrics-output", default="evaluations/multispecies-metrics.json")
+    multi.add_argument("--folds", type=int, default=5)
+    multi.add_argument("--epochs", type=int, default=120)
+    multi.add_argument("--abstention-threshold", type=float, default=0.6)
+    multi.set_defaults(handler=command_eval_multispecies)
     return parser
 
 

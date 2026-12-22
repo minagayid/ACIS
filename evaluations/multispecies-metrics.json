@@ -1,0 +1,134 @@
+{
+  "abstention_threshold": 0.6,
+  "aggregate": {
+    "audioset_concepts": {
+      "abstention_rate_mean": 0.378805,
+      "accuracy_mean": 0.324183,
+      "balanced_accuracy_mean": 0.311882,
+      "brier_mean": 1.019313,
+      "macro_f1_mean": 0.294213,
+      "macro_f1_std": 0.033673,
+      "selective_accuracy_mean": 0.381442
+    },
+    "dsp_only": {
+      "abstention_rate_mean": 0.446782,
+      "accuracy_mean": 0.562232,
+      "balanced_accuracy_mean": 0.567007,
+      "brier_mean": 0.594243,
+      "macro_f1_mean": 0.552603,
+      "macro_f1_std": 0.054489,
+      "selective_accuracy_mean": 0.671833
+    },
+    "fusion": {
+      "abstention_rate_mean": 0.274412,
+      "accuracy_mean": 0.473902,
+      "balanced_accuracy_mean": 0.460113,
+      "brier_mean": 0.82343,
+      "macro_f1_mean": 0.427869,
+      "macro_f1_std": 0.04638,
+      "selective_accuracy_mean": 0.520452
+    },
+    "majority_baseline": {
+      "abstention_rate_mean": 0.0,
+      "accuracy_mean": 0.068029,
+      "balanced_accuracy_mean": 0.047619,
+      "brier_mean": 0.0,
+      "macro_f1_mean": 0.006066,
+      "macro_f1_std": 2.6e-05,
+      "selective_accuracy_mean": 0.068029
+    },
+    "yamnet_embedding": {
+      "abstention_rate_mean": 0.310598,
+      "accuracy_mean": 0.403677,
+      "balanced_accuracy_mean": 0.39517,
+      "brier_mean": 0.917733,
+      "macro_f1_mean": 0.364285,
+      "macro_f1_std": 0.051162,
+      "selective_accuracy_mean": 0.453899
+    }
+  },
+  "clips": 441,
+  "folds": 5,
+  "labels": [
+    "ascending_scream",
+    "bark",
+    "begging_call",
+    "begging_scream",
+    "begging_scream_gradation",
+    "close_call",
+    "contact_call",
+    "contact_call_gradation",
+    "growl",
+    "hah",
+    "hum",
+    "hum_gradation",
+    "hum_short",
+    "isolation_call",
+    "snort",
+    "suckling_call",
+    "underwater_call",
+    "wavering_scream",
+    "whine",
+    "whistle",
+    "whistle_double"
+  ],
+  "licences": [
+    "CC-BY-4.0"
+  ],
+  "per_fold": [
+    {
+      "audioset_concepts": 0.334406,
+      "dsp_only": 0.621264,
+      "fold": 1,
+      "fusion": 0.453392,
+      "majority_label": "snort",
+      "test": 89,
+      "train": 352,
+      "yamnet_embedding": 0.381849
+    },
+    {
+      "audioset_concepts": 0.263536,
+      "dsp_only": 0.46805,
+      "fold": 2,
+      "fusion": 0.376199,
+      "majority_label": "begging_scream",
+      "test": 88,
+      "train": 353,
+      "yamnet_embedding": 0.341021
+    },
+    {
+      "audioset_concepts": 0.319246,
+      "dsp_only": 0.574175,
+      "fold": 3,
+      "fusion": 0.409289,
+      "majority_label": "contact_call",
+      "test": 88,
+      "train": 353,
+      "yamnet_embedding": 0.302973
+    },
+    {
+      "audioset_concepts": 0.246204,
+      "dsp_only": 0.514406,
+      "fold": 4,
+      "fusion": 0.395057,
+      "majority_label": "snort",
+      "test": 88,
+      "train": 353,
+      "yamnet_embedding": 0.341961
+    },
+    {
+      "audioset_concepts": 0.307675,
+      "dsp_only": 0.585122,
+      "fold": 5,
+      "fusion": 0.50541,
+      "majority_label": "snort",
+      "test": 88,
+      "train": 353,
+      "yamnet_embedding": 0.45362
+    }
+  ],
+  "shuffled_label_control": {
+    "dsp_only_macro_f1_mean": 0.040175,
+    "yamnet_embedding_macro_f1_mean": 0.053833
+  }
+}

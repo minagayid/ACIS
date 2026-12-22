@@ -115,6 +115,40 @@ On 13,431 real bark units from 50 dogs, with whole dogs held out:
   the majority baseline, and dog-level accuracy 0.70 against 0.80. That is a
   negative result and is reported as one.
 
+## Multi-species status
+
+The repository now carries a multi-species manifest (`acis.dataset.multispecies`)
+that records the licence, the licence URL, the evidence it was read from and a
+SHA-256 per clip. The audit in [`docs/licence-audit.md`](docs/licence-audit.md)
+lists every source as usable or blocked.
+
+**Cross-species transfer is blocked, and that is a result.** Exactly one source
+has both a verified licence and functional labels: the giant otter corpus
+(CC BY 4.0, 21 vocalization types, 441 unique clips). The sources with the labels
+this project most wants - dog barks with aggression/play/contact, zebra finch
+calls with distance/aggressive/begging types - carry no licence statement I could
+verify, so nothing from them is fetched or committed. Running "train on species A,
+test on species B" with one species would be a fiction.
+
+### Giant otter function baseline (one species, clip-level folds)
+
+| Model | Macro-F1 | Accuracy | Balanced accuracy |
+| --- | ---: | ---: | ---: |
+| majority baseline | 0.006 | 0.068 | 0.048 |
+| measured features | **0.553** | 0.562 | 0.567 |
+| AudioSet concepts | 0.294 | 0.324 | 0.312 |
+| YAMNet embedding | 0.364 | 0.404 | 0.395 |
+| fusion | 0.428 | 0.474 | 0.460 |
+| shuffled-label control (embedding) | 0.054 | - | - |
+
+Two things worth reading carefully. Measured spectral features beat the pretrained
+embedding on this set, which is the opposite of the canine result and is what a
+441-clip, 21-class problem with short calls looks like. And the collection carries
+no session or individual key, so these are clip-level folds, which overstate
+generalisation compared with the dog-disjoint protocol used above.
+
+Full tables: [`evaluations/multispecies-report.md`](evaluations/multispecies-report.md).
+
 The negative results are reported as negative results. Details and caveats:
 [`docs/real-audio.md`](docs/real-audio.md).
 
