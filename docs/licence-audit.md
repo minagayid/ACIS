@@ -1,0 +1,76 @@
+# Licence audit: multi-species audio
+
+Purpose: decide what may be committed, what may only be fetched, and what must be
+left alone, before any multi-species experiment runs. The rule used throughout:
+the licence is recorded **per clip** in the manifest, because a collection tag can
+be wider than what an upstream source allows, and a licence mistake is the one
+thing in this project that a later commit cannot undo.
+
+Verified against primary sources on 2026-12-22. "Unverified" means the source
+carries no licence statement that I could read, not that the data is forbidden;
+it is simply not usable until someone establishes the terms.
+
+| Source | Species | Labels | Licence | Redistribution | Commercial | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| Giant otter (PLOS ONE 0112562) | *Pteronura brasiliensis* | 22 vocalization types, functional names (contact call, isolation call, begging call, growl, whistle, ...) | CC BY 4.0 | allowed with attribution | allowed | **usable** |
+| Macaque coo calls (archive.org `macaque_coo_calls`) | *Macaca mulatta* | individual (annotation file not yet obtained) | CC0 1.0 | allowed | allowed | audio usable, **labels unresolved** |
+| Egyptian fruit bat 10k (archive.org `egyptian_fruit_bats_10k`) | *Rousettus aegyptiacus* | emitter id only (the 10k subset has no context/behaviour labels) | CC BY-ND 4.0 | verbatim copies only, **no distributed derivatives** | allowed | **usable, with the ND restriction** |
+| Dog barks (Yin & McCowan 2004) | *Canis lupus familiaris* | 3 contexts: aggression, play, contact | **unverified** (archive.org items carry no licence; the 2004 paper grants none) | unknown | unknown | **blocked** |
+| Zebra finch (figshare 11905533) | *Taeniopygia guttata* | 11 call types, functional names | **unverified** (figshare record returns no licence: default all rights reserved) | unknown | unknown | **blocked** |
+| Birds / NIPS4B (archive.org `bird_songs`) | 87 species | species | **unverified** | unknown | unknown | **blocked** |
+| Orca (Orcasound, archive.org `orcas_classification`) | *Orcinus orca* | call present / absent | **unverified** | unknown | unknown | **blocked** |
+| ESC-50 | 50 classes, 10 animal | class | CC BY-NC 3.0 for the compilation; each clip is a Freesound recording with its own licence | allowed, non-commercial | **no** | usable for research only, per-clip variance |
+| FSD50K (Zenodo 4060432) | 200 AudioSet classes | class | per-clip Freesound licences | varies | varies | not used (30+ GB, per-clip work) |
+| AudioSet | many | labels + ontology | audio not redistributable (YouTube-derived) | **no** | no | ontology used through YAMNet only |
+| Xeno-canto | very many | recording metadata | per-recording CC licence, varies by clip | varies | varies | **blocked**: API v3 requires an account key |
+| Watkins marine mammal (WHOI) | marine mammals | — | not read (WHOI page failed to load, TLS error) | unknown | unknown | **blocked pending reading** |
+
+## What the audit changed
+
+1. **The best labels have the weakest licences.** The dog corpus carries exactly
+   the three contexts this repository was built around (aggression, play,
+   contact) and the finch corpus carries functional call types, but neither has a
+   licence statement I can point to. Both are excluded from manifests and
+   nothing from them is committed.
+2. **The bat collection the parent asked for is only partly labelled.** The
+   licence-verified 10k subset carries emitter id, not context or behaviour; the
+   context-labelled 44 GB release has no licence set on archive.org and the
+   figshare deposit returns no licence either. So bats can currently support an
+   individual-recognition test, not a function test, unless the 44 GB release's
+   terms get established.
+3. **CC BY-ND constrains more than it first appears.** For bats, unmodified
+   copies may be redistributed with attribution, but distributing derivatives
+   (including derived feature or embedding files) is not clearly permitted, so
+   the discipline is: fetch, compute locally, commit only the manifest metadata
+   (labels, hashes) and aggregate metrics.
+4. **Only one licence-clean species carries function labels today**: the giant
+   otter, with 22 types across 882 clips.
+
+## Manifest as built
+
+`python -m acis.dataset.multispecies.build_manifest` writes one row per clip with
+`clip_id`, `source`, `species`, `label`, `label_kind`, `licence`, `licence_url`,
+`licence_evidence`, `redistribution`, `audio_path`, `sha256`, `bytes`.
+
+Current state (fetched, not committed):
+
+- 882 giant otter clips, 22 function labels, CC BY 4.0, 882 distinct SHA-256 hashes;
+- macaque audio is fetched and clean (CC0) but its label column is unresolved, so
+  it is excluded from the manifest until the upstream annotation file is read;
+- bats are declared but not fetched: the HF mirror is 2.2 GB and the archive zip
+  is 5.2 GB, and their label (emitter) does not answer the function question.
+
+## What is needed before a cross-species function experiment
+
+A second species with **both** a verified licence and functional labels. Options,
+in order of preference:
+
+1. Establish the dog corpus's terms (contact the Earth Species Project or read the
+   archive.org item's deposit agreement) - it has the right labels;
+2. Establish the finch deposit's licence on figshare - it has 11 functional call
+   types and is small (67 MB);
+3. Ask the user for a Xeno-canto account so per-recording CC licences can be
+   used at scale (deliberately deferred: not worth a sign-up until the small set
+   shows signal);
+4. Run the experiment within one species as a baseline, and report the
+   cross-species question as blocked rather than faked.
