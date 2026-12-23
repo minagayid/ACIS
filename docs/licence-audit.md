@@ -81,15 +81,22 @@ Current state (fetched, not committed):
 
 ## What is needed before a cross-species function experiment
 
-A second species with **both** a verified licence and functional labels. Options,
-in order of preference:
+A second species with **both** a verified licence and functional labels.
 
-1. Establish the dog corpus's terms (contact the Earth Species Project or read the
-   archive.org item's deposit agreement) - it has the right labels;
-2. Establish the finch deposit's licence on figshare - it has 11 functional call
-   types and is small (67 MB);
-3. Ask the user for a Xeno-canto account so per-recording CC licences can be
-   used at scale (deliberately deferred: not worth a sign-up until the small set
-   shows signal);
-4. Run the experiment within one species as a baseline, and report the
-   cross-species question as blocked rather than faked.
+The rule here is that **no outreach is made** to depositors, archives or data
+owners. If a licence is not stated on the record, the answer is that we do not
+have it, and the block is written as it stands. A corpus becomes usable when its
+licence appears on the record itself, or when a copy of the data arrives with its
+licence stated alongside it.
+
+Candidates, none of them currently usable:
+
+1. The dog corpus (Yin & McCowan) - the right labels (aggression, play, contact),
+   no licence statement on the archive.org item and none in the paper;
+2. The zebra finch deposit on figshare - 11 functional call types, 67 MB, and the
+   record returns no licence (default: all rights reserved);
+3. Xeno-canto - per-recording CC licences, but the API needs an account key, and
+   creating one is a sign-up, not a licence question;
+4. Within one species, as a baseline, with the cross-species question reported as
+   blocked rather than faked - which is what `evaluations/multispecies-report.md`
+   does.

@@ -15,8 +15,9 @@ within-species baseline, which is what `evaluations/multispecies-report.md` hold
 The figshare deposit (article 11905533, Elie & Theunissen) holds 3,405 recordings
 across 11 call types with functional names: distance call, aggressive call,
 begging sequence, nest call, tet call, thuck call, whine call, distress call,
-song. It is 67 MB. It is the cheapest path to a second labelled species: one
-licence answer turns it on.
+song. It is 67 MB. It is the cheapest path to a second labelled species, and it
+turns on the moment a licence appears on that record: the project does not write
+to depositors, so the absence of a licence is recorded as an absence, not chased.
 
 With it, three experiments become possible that cannot be run today:
 
