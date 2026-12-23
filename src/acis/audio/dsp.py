@@ -66,13 +66,18 @@ _F0_MAX_HZ = 1200.0
 
 
 def _frames(samples: "np.ndarray", frame_length: int, hop: int) -> "np.ndarray":
+    """A read-only view of the frames.
+
+    The previous version built an (frames x frame_length) integer index matrix and
+    gathered through it: for a 4 s clip at 16 kHz that is a 164 MB int64 array and
+    a 164 MB copy before any maths happens. A strided view costs nothing; the one
+    unavoidable copy is the float64 conversion the spectrogram needs anyway.
+    """
     if len(samples) < frame_length:
         padded = np.zeros(frame_length, dtype=np.float32)
         padded[: len(samples)] = samples
         return padded.reshape(1, frame_length)
-    count = 1 + (len(samples) - frame_length) // hop
-    index = np.arange(frame_length)[None, :] + hop * np.arange(count)[:, None]
-    return samples[index]
+    return np.lib.stride_tricks.sliding_window_view(samples, frame_length)[::hop]
 
 
 def mel_filterbank(sample_rate_hz: int, n_fft: int = _N_FFT, n_mels: int = _N_MELS) -> "np.ndarray":

@@ -155,3 +155,22 @@ dog bark is far from its centroids. The route reports distance and neighbours
 instead of inventing a context. Tests for the route are in
 `tests/test_audio_route.py`; they assert the mechanics on a generated tone and the
 abstention on out-of-distribution audio.
+
+## Extractor cost, measured rather than guessed
+
+`measure_features` on this machine (one core), after replacing the frame index
+matrix with a strided view:
+
+| Clip | Audio | Measure | Realtime factor |
+| --- | ---: | ---: | ---: |
+| bark 1 | 2.61 s | 3.8 ms | 690x |
+| bark 2 | 4.02 s | 4.8 ms | 840x |
+| 31 s (bark 1 tiled) | 31.3 s | 40 ms | 780x |
+
+`read_wav` is 0.3 ms next to it, so at this clip length the pipeline runs about
+190 clips per second and the DSP is not the bottleneck. The change that produced
+the last 10-12% is in `acis.audio.dsp._frames`: it used to build an
+`(frames x frame_length)` int64 index matrix and gather through it (2 MB per 4 s
+clip, 16 MB per 31 s clip, plus the copy), and now returns a strided view. All 26
+features are bit-identical before and after on both real clips, which is the
+condition for calling it a speed-up rather than a change.
