@@ -1,0 +1,99 @@
+{
+  "dogs": 125,
+  "encoder": "minilm-onnx (6 layers, 384-d, order-aware) and potion-base-8M (static, order-blind)",
+  "encoder_ordered": {
+    "accuracy": 0.2959,
+    "balanced_accuracy": 0.2313,
+    "dog_level_accuracy": 0.328,
+    "dogs": 125,
+    "labels": [
+      "adolescent",
+      "adult",
+      "juvenile",
+      "puppy",
+      "senior"
+    ],
+    "macro_f1": 0.2372,
+    "majority_dog_level_accuracy": 0.296,
+    "majority_macro_f1": 0.0937,
+    "units": 6097
+  },
+  "encoder_shuffled": {
+    "accuracy": 0.296,
+    "balanced_accuracy": 0.2314,
+    "dog_level_accuracy": 0.328,
+    "dogs": 125,
+    "labels": [
+      "adolescent",
+      "adult",
+      "juvenile",
+      "puppy",
+      "senior"
+    ],
+    "macro_f1": 0.2373,
+    "majority_dog_level_accuracy": 0.296,
+    "majority_macro_f1": 0.0937,
+    "units": 6097
+  },
+  "folds": 5,
+  "labels": [
+    "adolescent",
+    "adult",
+    "juvenile",
+    "puppy",
+    "senior"
+  ],
+  "licence": "CC-BY-NC-SA-4.0",
+  "transformer_ordered": {
+    "accuracy": 0.2811,
+    "balanced_accuracy": 0.2296,
+    "dog_level_accuracy": 0.36,
+    "dogs": 125,
+    "labels": [
+      "adolescent",
+      "adult",
+      "juvenile",
+      "puppy",
+      "senior"
+    ],
+    "macro_f1": 0.2316,
+    "majority_dog_level_accuracy": 0.296,
+    "majority_macro_f1": 0.0937,
+    "units": 6097
+  },
+  "transformer_shuffled": {
+    "accuracy": 0.2728,
+    "balanced_accuracy": 0.222,
+    "dog_level_accuracy": 0.352,
+    "dogs": 125,
+    "labels": [
+      "adolescent",
+      "adult",
+      "juvenile",
+      "puppy",
+      "senior"
+    ],
+    "macro_f1": 0.2243,
+    "majority_dog_level_accuracy": 0.296,
+    "majority_macro_f1": 0.0937,
+    "units": 6097
+  },
+  "unigram_bag": {
+    "accuracy": 0.299,
+    "balanced_accuracy": 0.2301,
+    "dog_level_accuracy": 0.312,
+    "dogs": 125,
+    "labels": [
+      "adolescent",
+      "adult",
+      "juvenile",
+      "puppy",
+      "senior"
+    ],
+    "macro_f1": 0.2325,
+    "majority_dog_level_accuracy": 0.296,
+    "majority_macro_f1": 0.0937,
+    "units": 6097
+  },
+  "units": 6097
+}

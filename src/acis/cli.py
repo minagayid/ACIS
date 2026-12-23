@@ -211,6 +211,25 @@ def command_serve(args: argparse.Namespace) -> int:
 
 
 
+def command_encode_eval(args: argparse.Namespace) -> int:
+    """Does a pretrained encoder beat a bag of symbols on the same folds?"""
+
+    import collections
+
+    from acis.evaluation import sequence_encoder as seq
+
+    units = seq.load_units(args.metadata, task=args.task)
+    by_dog: dict[str, list] = collections.defaultdict(list)
+    for unit in units:
+        by_dog[unit.dog].append(unit)
+    balanced = [unit for dog in sorted(by_dog) for unit in by_dog[dog][: args.per_dog]]
+    print(f"{len(balanced)} units from {len(by_dog)} dogs, {args.folds} whole-dog folds", flush=True)
+    report = seq.compare(balanced, folds=args.folds, epochs=args.epochs)
+    seq.write(args.output, args.metrics, report)
+    print(seq.render(report))
+    return 0
+
+
 def command_measure(args: argparse.Namespace) -> int:
     """Measure real audio with the same feature definitions the models use."""
 
@@ -463,6 +482,17 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--allow-exclusions", action="store_true", help="explicitly skip multi-label and unknown annotations")
     serve.add_argument("--allow-unsafe-host", action="store_true", help="allow binding beyond loopback; unauthenticated")
     serve.set_defaults(handler=command_serve)
+
+    encode = subparsers.add_parser(
+        "encode-eval", help="compare a pretrained encoder against order-blind baselines on bark-unit sequences")
+    encode.add_argument("--metadata", required=True, help="barkunit_metadata.tsv from the canine corpus")
+    encode.add_argument("--task", default="age_group", choices=["age_group", "breed"])
+    encode.add_argument("--per-dog", type=int, default=60, help="cap units per dog so no animal dominates")
+    encode.add_argument("--folds", type=int, default=5)
+    encode.add_argument("--epochs", type=int, default=120)
+    encode.add_argument("--output", default="evaluations/sequence-encoder-report.md")
+    encode.add_argument("--metrics", default="evaluations/sequence-encoder-metrics.json")
+    encode.set_defaults(handler=command_encode_eval)
 
     measure = subparsers.add_parser("measure", help="measure acoustic features from a real WAV file")
     measure.add_argument("--audio", required=True, help="path to a WAV file")

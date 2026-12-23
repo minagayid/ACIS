@@ -118,6 +118,35 @@ On 13,431 real bark units from 50 dogs, with whole dogs held out:
   the majority baseline, and dog-level accuracy 0.70 against 0.80. That is a
   negative result and is reported as one.
 
+## A pretrained encoder on the same bark sequences (negative result)
+
+The sequence work above uses n-grams. The obvious next question is whether a
+strong open encoder does better. It does not, and the way it fails is informative.
+
+| Feature set | macro-F1 | balanced acc. | acc. | dog-level acc. |
+| --- | ---: | ---: | ---: | ---: |
+| unigram bag (order-blind) | 0.233 | 0.230 | 0.299 | 0.312 |
+| static encoder, ordered | 0.237 | 0.231 | 0.296 | 0.328 |
+| static encoder, order shuffled | 0.237 | 0.231 | 0.296 | 0.328 |
+| MiniLM encoder, ordered | 0.232 | 0.230 | 0.281 | 0.360 |
+| MiniLM encoder, order shuffled | 0.224 | 0.222 | 0.273 | 0.352 |
+| majority baseline | 0.094 | - | - | 0.296 |
+
+6097 units from 125 dogs, at most 60 units per dog, five folds holding out whole
+dogs. Age group, the label the earlier run already failed to predict across dogs.
+
+Two things this run settles. A static encoder (potion-base-8M, mean-pooled token
+vectors) cannot see order by construction, and its ordered and shuffled scores are
+identical to four decimals - which is the check that the control is wired correctly,
+not a result. MiniLM, which runs attention, does separate ordered from shuffled,
+but only by 0.008 macro-F1, and the whole gain over a bag of symbols is +0.048 at
+dog level and -0.001 per unit. On this corpus, with these labels, the pretrained
+encoder is not the thing that was missing; the label is.
+
+Run it: `python -m acis.cli encode-eval --metadata data/canine/metadata.tsv`.
+Models are fetched, never committed; see `acis.evaluation.sequence_encoder`.
+Full table: [`evaluations/sequence-encoder-report.md`](evaluations/sequence-encoder-report.md).
+
 ## Call sequences as language: Egyptian fruit bats
 
 The bat corpus (CC BY-ND 4.0) lets the sequence work run on real audio rather than
