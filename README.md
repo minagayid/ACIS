@@ -21,7 +21,7 @@ It does **not** translate animal language, infer private emotions, or generate a
 - A transparent nearest-centroid baseline with threshold-based abstention.
 - Nearest-example retrieval so predictions are inspectable.
 - Evaluation metrics for macro-F1, balanced accuracy, Brier score, and majority-class comparison.
-- A dependency-free JSON HTTP service and CLI.
+- A dependency-free JSON HTTP service and CLI, with a `POST /v1/audio` route that measures a WAV from the request body.
 - Optional species-routed baselines with species/population/region/habitat metadata.
 - Data/model cards, annotation guidance, a protocol outline, and an adversarial decision log.
 
@@ -76,9 +76,12 @@ curl http://127.0.0.1:8080/v1/examples/seg_0001
 
 The service is intentionally local and in-memory. It is an API boundary for experiments, not a production deployment.
 
-The contract demo still consumes the six acoustic summaries supplied in the
-annotation JSONL. Real audio is measured by `acis.audio` instead: see
-[`docs/real-audio.md`](docs/real-audio.md) for the pipeline, the corpus and the
+The service no longer reads acoustic summaries out of the annotation JSONL:
+`POST /v1/audio` takes a WAV in the request body, measures it with `acis.audio`
+(the same code path the corpus runs use), and predicts from that measurement when
+the recording is registered. A recording unlike the loaded corpus comes back
+abstained rather than labelled. See [`docs/api.md`](docs/api.md) for the route and
+[`docs/real-audio.md`](docs/real-audio.md) for the pipeline, the corpora and the
 measured results. Start the service with `--allow-synthetic` only for a contract
 demo; use `--model` with an artifact trained from a separate training manifest
 for a real holdout workflow.

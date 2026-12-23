@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import tempfile
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from acis.dataset.loaders import TrainingExample, join_training_examples
 from acis.models.baseline import ContextBaseline
@@ -14,6 +16,79 @@ from acis.models.inference import predict_with_evidence
 from acis.schemas.annotation import AnnotationSegment
 from acis.schemas.common import ValidationError
 from acis.schemas.recording import Recording
+
+
+class AudioUnavailable(RuntimeError):
+    """The audio route needs the optional audio extra (numpy)."""
+
+
+def analyse_audio(store: "ACISStore", raw: bytes, *, recording_id: str | None = None) -> dict[str, Any]:
+    """Measure a WAV that arrived over HTTP and, if asked, predict from the measurement.
+
+    This is the route that closes the fixture gap: the numbers below come from the
+    samples in the request, not from an annotation file. The service stays
+    dependency-free; only this route imports the audio extra, and it says so
+    instead of pretending when numpy is missing.
+    """
+
+    try:
+        from acis.audio.dsp import FEATURE_NAMES as CANONICAL
+        from acis.audio.dsp import FEATURE_SET_VERSION, measure_features
+        from acis.audio.wav import read_wav
+    except ModuleNotFoundError as exc:  # pragma: no cover - only without the extra
+        raise AudioUnavailable(str(exc)) from exc
+
+    digest = hashlib.sha256(raw).hexdigest()
+    with tempfile.NamedTemporaryFile(suffix=".wav") as handle:
+        handle.write(raw)
+        handle.flush()
+        clip = read_wav(handle.name, target_rate_hz=16000)
+    features = measure_features(clip.samples, clip.sample_rate_hz)
+    duration_ms = round(clip.duration_ms, 3)
+    result: dict[str, Any] = {
+        "audio_sha256": digest,
+        "feature_source": "measured",
+        "feature_set_version": FEATURE_SET_VERSION,
+        "duration_ms": duration_ms,
+        "sample_rate_hz": clip.sample_rate_hz,
+        "sample_count": int(len(clip.samples)),
+        "features": features,
+        "claims_policy": "context-associated hypothesis; not a translation or intent claim",
+    }
+    if recording_id is None:
+        return result
+
+    recording = store.recordings.get(recording_id)
+    if recording is None:
+        raise ValidationError(f"unknown recording: {recording_id}")
+    if store.model is None:
+        raise ValidationError("no model loaded; register a model before asking for a prediction")
+    segment = AnnotationSegment.from_dict({
+        "segment_id": f"audio-{digest[:12]}",
+        "recording_id": recording_id,
+        "start_ms": 0,
+        "end_ms": max(1, int(round(duration_ms))),
+        "vocalization_type": "unlabelled_upload",
+        "context_labels": ["unknown"],
+        "observed_behavior": [],
+        "annotator_id": "measured-audio",
+        "annotation_confidence": 1.0,
+        "acoustic_features": {name: features[name] for name in CANONICAL if name != "duration_ms"},
+        "notes": "features measured from the uploaded WAV",
+    })
+    prediction = predict_with_evidence(
+        store.model,
+        segment,
+        query_recording_animal_id=recording.animal_id,
+        query_recording_device_id=recording.device_id,
+        query_recording_id=recording.recording_id,
+        query_session_id=recording.session_id,
+        species=recording.species,
+        neighbors=store.examples,
+        training_segment_ids=store.training_segment_ids,
+    )
+    result["prediction"] = prediction.to_dict()
+    return result
 
 
 class ACISStore:
@@ -46,6 +121,14 @@ class ACISStore:
         if recording.duration_ms is not None and annotation.end_ms > recording.duration_ms:
             raise ValidationError(f"segment exceeds recording duration: {annotation.segment_id}")
         self.annotations[annotation.segment_id] = annotation
+
+
+def _audio_available() -> bool:
+    try:
+        import numpy  # noqa: F401
+    except ModuleNotFoundError:
+        return False
+    return True
 
 
 def _json_bytes(value: Any) -> bytes:
@@ -115,6 +198,18 @@ def create_server(
             self.end_headers()
             self.wfile.write(payload)
 
+        def _audio_body(self) -> bytes:
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError as exc:
+                raise ValidationError("Content-Length must be an integer") from exc
+            if length <= 0 or length > 8_000_000:
+                raise ValidationError("audio body must be between 1 byte and 8MB")
+            raw = self.rfile.read(length)
+            if len(raw) < 44 or raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
+                raise ValidationError("body must be a RIFF/WAVE file")
+            return raw
+
         def _body(self) -> dict[str, Any]:
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -141,6 +236,7 @@ def create_server(
                     "recording_count": len(store.recordings),
                     "annotation_count": len(store.annotations),
                     "unsafe_exposure": store.unsafe_exposure,
+                    "audio_route": "measured" if _audio_available() else "unavailable",
                     "claims_policy": "context-associated hypothesis; not a translation or intent claim",
                 })
                 return
@@ -162,7 +258,22 @@ def create_server(
             self._send(HTTPStatus.NOT_FOUND, {"error": "route not found"})
 
         def do_POST(self) -> None:  # noqa: N802 - stdlib HTTP API
-            path = unquote(urlparse(self.path).path.rstrip("/")) or "/"
+            parsed = urlparse(self.path)
+            path = unquote(parsed.path.rstrip("/")) or "/"
+            if path == "/v1/audio":
+                try:
+                    query = parse_qs(parsed.query)
+                    recording_id = (query.get("recording_id") or [None])[0]
+                    self._send(HTTPStatus.OK, analyse_audio(store, self._audio_body(), recording_id=recording_id))
+                except AudioUnavailable as exc:
+                    self._send(HTTPStatus.SERVICE_UNAVAILABLE, {
+                        "error": "the audio route needs the optional audio extra",
+                        "detail": str(exc),
+                        "install": "python -m pip install -e '.[audio]'",
+                    })
+                except (ValidationError, ValueError) as exc:
+                    self._send(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
             try:
                 body = self._body()
                 if path == "/v1/recordings":

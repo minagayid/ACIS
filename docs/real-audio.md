@@ -116,3 +116,42 @@ documented protocol.
 Every definition is implemented in `src/acis/audio/dsp.py` and covered by
 `tests/test_real_audio.py`, which synthesises a 440 Hz WAV and checks that the
 measured centroid lands on 440 Hz.
+
+## The service measures audio too (23 Dec)
+
+The scaffold's API used to serve predictions from the six hand-written summaries in
+the annotation JSONL; it never opened a WAV. `POST /v1/audio` closes that: the body
+is a WAV, the features come from `acis.audio`, and with `?recording_id=` the same
+measurement feeds `predict_with_evidence`.
+
+Run against the local service on two real recordings from Wikimedia Commons
+(CC BY-SA 3.0, converted to 16 kHz mono with ffmpeg, not committed):
+
+| Clip | Source | SHA-256 (16 kHz mono WAV) | Duration | Centroid | Peak | f0 median | Bursts | Voiced |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Barking of a dog | [Commons](https://commons.wikimedia.org/wiki/File:Barking_of_a_dog.ogg) | `437bd1b2…cbd82` | 2610 ms | 826 Hz | 469 Hz | 457 Hz | 3 | 0.82 |
+| Barking of a dog 2 | [Commons](https://commons.wikimedia.org/wiki/File:Barking_of_a_dog_2.ogg) | `983556dd…56a36` | 8046 ms | 908 Hz | 875 Hz | 444 Hz | 7 | 0.96 |
+| 440 Hz tone (control) | generated | — | 1000 ms | 440 Hz | 438 Hz | 444 Hz | 0 | 1.00 |
+
+The tone is the sanity check the numbers need: a 440 Hz sine measures a 440 Hz
+centroid, a 440 Hz peak and a 440 Hz median f0, so the measurement is not drifting.
+The two barks differ from each other in every descriptor that matters (peak 469 vs
+875 Hz, three bursts against seven), which is what "measured from the samples"
+means in practice.
+
+Asked to predict on the first bark, the service returns an abstention rather than a
+label:
+
+```
+abstained: true
+abstention_reason: out_of_distribution_heuristic
+ood_flags: ["far_from_training_centroids"]
+probabilities: {separation_context: 0.789, food_context: 0.135, alert_context: 0.055, play_context: 0.020}
+evidence: {min_centroid_distance: 10.63, query_in_training_set: false, training_examples: 16}
+```
+
+That is the correct outcome: the loaded corpus is a 16-segment fixture, and a real
+dog bark is far from its centroids. The route reports distance and neighbours
+instead of inventing a context. Tests for the route are in
+`tests/test_audio_route.py`; they assert the mechanics on a generated tone and the
+abstention on out-of-distribution audio.
