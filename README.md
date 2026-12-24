@@ -79,12 +79,21 @@ The service is intentionally local and in-memory. It is an API boundary for expe
 The service no longer reads acoustic summaries out of the annotation JSONL:
 `POST /v1/audio` takes a WAV in the request body, measures it with `acis.audio`
 (the same code path the corpus runs use), and predicts from that measurement when
-the recording is registered. A recording unlike the loaded corpus comes back
-abstained rather than labelled. See [`docs/api.md`](docs/api.md) for the route and
-[`docs/real-audio.md`](docs/real-audio.md) for the pipeline, the corpora and the
-measured results. Start the service with `--allow-synthetic` only for a contract
-demo; use `--model` with an artifact trained from a separate training manifest
-for a real holdout workflow.
+the recording is registered. See [`docs/api.md`](docs/api.md) for the route.
+
+**What the service's context prediction is, plainly.** The six labels
+(play/separation/alert/food/resting/unknown) are demonstrated on a 16-segment
+fixture corpus. No public corpus carries those operational labels with a licence
+this project could verify, so the model behind them is a contract demonstration,
+not a trained result - and the API now says so itself: `/health` reports
+`training_dataset: synthetic_fixture`, and every prediction carries
+`trained_on` plus `context_claim: "contract demonstration only: no real corpus
+carries these context labels yet"`. Real audio is measured end to end and real
+corpora are evaluated (age group, breed, species), but not on these labels.
+
+Start the service with `--allow-synthetic` only for a contract demo; use `--model`
+with an artifact trained from a separate training manifest for a real holdout
+workflow.
 
 ## Real audio in four commands
 

@@ -87,7 +87,7 @@ def analyse_audio(store: "ACISStore", raw: bytes, *, recording_id: str | None = 
         neighbors=store.examples,
         training_segment_ids=store.training_segment_ids,
     )
-    result["prediction"] = prediction.to_dict()
+    result["prediction"] = _with_provenance(store, prediction.to_dict())
     return result
 
 
@@ -121,6 +121,22 @@ class ACISStore:
         if recording.duration_ms is not None and annotation.end_ms > recording.duration_ms:
             raise ValidationError(f"segment exceeds recording duration: {annotation.segment_id}")
         self.annotations[annotation.segment_id] = annotation
+
+
+def _training_dataset(store: "ACISStore") -> str:
+    """Which corpus the loaded model was fitted on, so a client is never guessing."""
+    if store.model is None:
+        return "none"
+    return str(store.model.artifact_metadata.get("dataset_status", "unknown"))
+
+
+def _with_provenance(store: "ACISStore", payload: dict[str, Any]) -> dict[str, Any]:
+    payload["trained_on"] = _training_dataset(store)
+    if payload["trained_on"] == "synthetic_fixture":
+        payload["context_claim"] = (
+            "contract demonstration only: no real corpus carries these context labels yet"
+        )
+    return payload
 
 
 def _audio_available() -> bool:
@@ -233,6 +249,7 @@ def create_server(
                     "service": "acis-context-lab",
                     "model_loaded": store.model is not None,
                     "inference_mode": store.inference_mode,
+                    "training_dataset": _training_dataset(store),
                     "recording_count": len(store.recordings),
                     "annotation_count": len(store.annotations),
                     "unsafe_exposure": store.unsafe_exposure,
@@ -320,7 +337,7 @@ def create_server(
                         neighbors=store.examples,
                         training_segment_ids=store.training_segment_ids,
                     )
-                    self._send(HTTPStatus.OK, prediction.to_dict())
+                    self._send(HTTPStatus.OK, _with_provenance(store, prediction.to_dict()))
                     return
                 self._send(HTTPStatus.NOT_FOUND, {"error": "route not found"})
             except (ValidationError, ValueError) as exc:
