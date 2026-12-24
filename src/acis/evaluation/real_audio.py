@@ -55,17 +55,27 @@ class CorpusDataset:
 
 
 def load_corpus(manifest_path: str | Path, features_dir: str | Path) -> CorpusDataset:
-    """Join the manifest with measured features and embeddings, keeping only complete rows."""
+    """Join the manifest with measured features, and with embeddings when they exist.
+
+    Embeddings need a TFLite runtime and a 16 MB model, so they are optional: the
+    26 measured features are enough to run the evaluation, and requiring YAMNet
+    meant nothing could be scored on a machine without it.
+    """
 
     units = {unit.segment_id: unit for unit in read_manifest(manifest_path)}
     records = read_feature_records(Path(features_dir) / "features.jsonl")
-    ids, matrix, scores, meta = load_embeddings(features_dir)
+    try:
+        ids, matrix, scores, meta = load_embeddings(features_dir)
+    except FileNotFoundError:
+        ids, matrix, scores, meta = [], None, None, {}
     ordered_ids: list[str] = []
     ordered_units: list[CanineUnit] = []
     dsp_rows: list[list[float]] = []
     embedding_rows: list[int] = []
     feature_names: list[str] = []
-    for row, segment_id in enumerate(ids):
+    pairs = ([(row, segment_id) for row, segment_id in enumerate(ids)] if matrix is not None
+             else [(None, segment_id) for segment_id in sorted(records)])
+    for row, segment_id in pairs:
         record = records.get(segment_id)
         unit = units.get(segment_id)
         if record is None or unit is None:
@@ -75,18 +85,22 @@ def load_corpus(manifest_path: str | Path, features_dir: str | Path) -> CorpusDa
         ordered_ids.append(segment_id)
         ordered_units.append(unit)
         dsp_rows.append([record.features[name] for name in feature_names])
-        embedding_rows.append(row)
+        if row is not None:
+            embedding_rows.append(row)
     if not ordered_ids:
         raise ValueError("no overlapping rows between manifest and feature store")
+    width = 0 if matrix is None else matrix.shape[1]
     return CorpusDataset(
         segment_ids=ordered_ids,
         units=ordered_units,
         dsp=np.asarray(dsp_rows, dtype=np.float64),
         dsp_names=feature_names,
-        embeddings=np.asarray(matrix[embedding_rows], dtype=np.float64),
-        audioset_scores=np.asarray(scores[embedding_rows], dtype=np.float64),
+        embeddings=(np.zeros((len(ordered_ids), width)) if matrix is None
+                    else np.asarray(matrix[embedding_rows], dtype=np.float64)),
+        audioset_scores=(np.zeros((len(ordered_ids), 0)) if scores is None
+                         else np.asarray(scores[embedding_rows], dtype=np.float64)),
         audioset_names=list(meta.get("class_names", [])),
-        embedding_model=str(meta.get("embedding_model", "unknown")),
+        embedding_model=str(meta.get("embedding_model", "none")),
     )
 
 
@@ -234,7 +248,13 @@ def evaluate_classification(
     for index, unit in enumerate(dataset.units):
         dog_index.setdefault(unit.dog_id, []).append(index)
 
-    per_model: dict[str, list[dict[str, float]]] = {spec.name: [] for spec in MODEL_SPECS}
+    available = {
+        "dsp": dataset.dsp.shape[1] > 0,
+        "embedding": dataset.embeddings.shape[1] > 0,
+        "audioset": dataset.audioset_scores.shape[1] > 0,
+    }
+    specs = [spec for spec in MODEL_SPECS if all(available[block] for block in spec.blocks)]
+    per_model: dict[str, list[dict[str, float]]] = {spec.name: [] for spec in specs}
     fold_reports: list[dict[str, object]] = []
     for fold_number, held_out_dogs in enumerate(fold_dogs, start=1):
         test_index = sorted(index for dog in held_out_dogs for index in dog_index[dog])
@@ -260,7 +280,7 @@ def evaluate_classification(
             "test_units": len(test_index),
             "majority_label": majority,
         }
-        for spec in MODEL_SPECS:
+        for spec in specs:
             if not spec.blocks:
                 continue
             train_x, test_x = _block(train_set, spec.blocks), _block(test_set, spec.blocks)

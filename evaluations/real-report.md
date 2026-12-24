@@ -2,24 +2,21 @@
 
 Dataset: ArlingtonCL2/Canine-Age-Transition-Vocalization-Dataset (CC BY-NC-SA 4.0)
 Task: predict `age_group` for a bark unit, with whole dogs held out.
-Corpus: 13431 bark units from 50 dogs, 50 of them with audio on disk.
+Corpus: 4254 bark units from 25 dogs, 25 of them with audio on disk.
 Audio: 16 kHz mono, measured with `acis.audio.dsp` (measured-audio-v1).
-Pretrained representation: `yamnet-audioset-v1` (YAMNet, AudioSet, 1024-d).
+Pretrained representation: `none` (YAMNet, AudioSet, 1024-d).
 Folds: 5 dog-disjoint folds, deterministic by hashed dog id.
 
 ## Interpretation boundary
 
 These are predictive associations between acoustics and recorded metadata. They are not evidence of meaning, intent, emotion, or translation.
 
-## Classification (13431 units, 5 labels)
+## Classification (4254 units, 5 labels)
 
 | Model | Macro-F1 (mean ± sd) | Accuracy | Balanced accuracy | Brier | Abstention | Selective accuracy |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `majority_baseline` | 0.102 ± 0.051 | 0.382 | 0.200 | 0.000 | 0.000 | 0.382 |
-| `dsp_only` | 0.154 ± 0.031 | 0.183 | 0.185 | 0.872 | 0.969 | 0.189 |
-| `audioset_concepts` | 0.146 ± 0.023 | 0.179 | 0.183 | 0.906 | 0.885 | 0.208 |
-| `yamnet_embedding` | 0.159 ± 0.022 | 0.194 | 0.193 | 0.950 | 0.820 | 0.197 |
-| `fusion` | 0.158 ± 0.025 | 0.188 | 0.239 | 0.991 | 0.745 | 0.186 |
+| `majority_baseline` | 0.054 ± 0.046 | 0.179 | 0.220 | 0.000 | 0.000 | 0.179 |
+| `dsp_only` | 0.136 ± 0.038 | 0.177 | 0.160 | 0.895 | 0.947 | 0.194 |
 
 Abstention uses a confidence threshold of 0.6; selective accuracy is accuracy on the clips the model did not abstain on.
 
@@ -27,29 +24,29 @@ Abstention uses a confidence threshold of 0.6; selective accuracy is accuracy on
 
 | Fold | Held-out dogs | Train units | Test units | Majority label | DSP only | AudioSet concepts | YAMNet embedding | Fusion |
 | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | 10 | 10319 | 3112 | adolescent | 0.166705 | 0.175056 | 0.187657 | 0.195131 |
-| 2 | 10 | 10445 | 2986 | adolescent | 0.185493 | 0.14848 | 0.154718 | 0.160345 |
-| 3 | 10 | 10006 | 3425 | adolescent | 0.108703 | 0.107764 | 0.149318 | 0.135948 |
-| 4 | 10 | 10775 | 2656 | adolescent | 0.182154 | 0.15945 | 0.177161 | 0.171571 |
-| 5 | 10 | 12179 | 1252 | adolescent | 0.12821 | 0.139726 | 0.126286 | 0.126403 |
+| 1 | 5 | 3168 | 1086 | adolescent | 0.161862 | 0.0 | 0.0 | 0.0 |
+| 2 | 5 | 3062 | 1192 | adolescent | 0.19148 | 0.0 | 0.0 | 0.0 |
+| 3 | 5 | 4163 | 91 | adolescent | 0.098201 | 0.0 | 0.0 | 0.0 |
+| 4 | 5 | 3913 | 341 | adolescent | 0.139284 | 0.0 | 0.0 | 0.0 |
+| 5 | 5 | 2710 | 1544 | juvenile | 0.09122 | 0.0 | 0.0 | 0.0 |
 
 ## Age regression (months, unseen dogs)
 
 | Test units | MAE (months) | Mean-predictor MAE | Spearman |
 | ---: | ---: | ---: | ---: |
-| 3112 | 43.6 | 40.1 | -0.015 |
-| 2986 | 74.1 | 73.9 | 0.024 |
-| 3425 | 33.0 | 24.5 | -0.007 |
-| 2656 | 45.3 | 46.5 | -0.002 |
-| 1252 | 33.7 | 26.9 | 0.000 |
+| 1086 | 43.9 | 43.9 | 0.000 |
+| 1192 | 40.5 | 40.5 | 0.000 |
+| 91 | 42.8 | 42.8 | 0.000 |
+| 341 | 69.8 | 69.8 | 0.000 |
+| 1544 | 16.8 | 16.8 | 0.000 |
 
-Mean over folds: MAE 46.0 months vs 42.4 for predicting the training mean; Spearman -0.000.
+Mean over folds: MAE 42.7 months vs 42.7 for predicting the training mean; Spearman 0.000.
 
 ## Controls
 
-Dog identity control (whole bark sequences held out, 50-way): top-1 0.221, top-5 0.566 against chance 0.020 / 0.100 over 50 dogs. This is the shortcut diagnostic: without it, a cross-dog result could be noise.
+Dog identity control (whole bark sequences held out, 50-way): top-1 0.004, top-5 0.035 against chance 0.040 / 0.200 over 25 dogs. This is the shortcut diagnostic: without it, a cross-dog result could be noise.
 
-Longitudinal age tracking (train on a dog's earlier recordings, score its later ones): pooled Spearman 0.886, median per-dog Spearman -0.053, 17 of 39 dogs positive; pooled MAE 21.1 months.
+Longitudinal age tracking (train on a dog's earlier recordings, score its later ones): pooled Spearman 0.921, median per-dog Spearman 0.000, 0 of 20 dogs positive; pooled MAE 15.7 months.
 
 ## What would change the conclusion
 
