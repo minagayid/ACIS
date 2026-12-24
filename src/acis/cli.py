@@ -188,11 +188,13 @@ def command_serve(args: argparse.Namespace) -> int:
             raise ValueError("model artifact configuration does not match --config")
         store.model = load_model_artifact(artifact)
         store.inference_mode = "artifact"
+        store.dataset_status = str(artifact.get("metadata", {}).get("dataset_status", "unknown"))
     else:
         if not args.allow_synthetic and _is_synthetic(args.recordings):
             raise SystemExit("refusing to serve the synthetic fixture without --allow-synthetic")
         store.model = create_model(config.model, abstention_threshold=config.abstention_threshold).fit(examples, allow_excluded=args.allow_exclusions)
         store.inference_mode = "in_sample_demo"
+        store.dataset_status = "synthetic_fixture" if _is_synthetic(args.recordings) else "empirical"
     store.training_segment_ids = set(item.annotation.segment_id for item in store.model.training_examples)
     store.training_segment_ids.update(store.model.artifact_metadata.get("training_segment_ids", []))
     if args.evaluation:

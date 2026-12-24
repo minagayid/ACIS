@@ -100,6 +100,10 @@ class ACISStore:
         self.model: ContextBaseline | None = None
         self.evaluation: dict[str, Any] | None = None
         self.inference_mode = "unconfigured"
+        # What the loaded model was fitted on. Set by the command that starts the
+        # service, because that is the only place that knows: an artifact carries its
+        # own status, an in-process fit on the fixture corpus is the fixture.
+        self.dataset_status = "unknown"
         self.training_segment_ids: set[str] = set()
         self.unsafe_exposure = False
 
@@ -127,6 +131,8 @@ def _training_dataset(store: "ACISStore") -> str:
     """Which corpus the loaded model was fitted on, so a client is never guessing."""
     if store.model is None:
         return "none"
+    if store.dataset_status and store.dataset_status != "unknown":
+        return store.dataset_status
     return str(store.model.artifact_metadata.get("dataset_status", "unknown"))
 
 
