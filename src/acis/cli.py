@@ -366,7 +366,7 @@ def command_eval_multispecies(args: argparse.Namespace) -> int:
 
     from acis.evaluation.multispecies import build_augmented_pool
 
-    embedder = YamNetEmbedder(args.model, args.labels)
+    embedder = None if args.features_only else YamNetEmbedder(args.model, args.labels)
     clipset = embed_manifest(
         args.manifest,
         args.audio_root,
@@ -542,8 +542,9 @@ def build_parser() -> argparse.ArgumentParser:
     multi = subparsers.add_parser("eval-multispecies", help="labelled baseline on the multi-species manifest")
     multi.add_argument("--manifest", required=True)
     multi.add_argument("--audio-root", required=True)
-    multi.add_argument("--model", required=True)
-    multi.add_argument("--labels", required=True)
+    multi.add_argument("--model", help="YAMNet .tflite; omit with --features-only")
+    multi.add_argument("--labels", help="YAMNet label file; omit with --features-only")
+    multi.add_argument("--features-only", action="store_true", help="score measured features alone, no TFLite runtime needed")
     multi.add_argument("--output", default="evaluations/multispecies-report.md")
     multi.add_argument("--metrics-output", default="evaluations/multispecies-metrics.json")
     multi.add_argument("--folds", type=int, default=5)

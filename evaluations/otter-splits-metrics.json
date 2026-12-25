@@ -1,0 +1,374 @@
+{
+  "corpus": "giant otter, Mumm & Knornschild (2016), CC BY 4.0, fetched not committed",
+  "clips": 441,
+  "recordings": 441,
+  "labels": [
+    "ascending_scream",
+    "bark",
+    "begging_call",
+    "begging_scream",
+    "begging_scream_gradation",
+    "close_call",
+    "contact_call",
+    "contact_call_gradation",
+    "growl",
+    "hah",
+    "hum",
+    "hum_gradation",
+    "hum_short",
+    "isolation_call",
+    "snort",
+    "suckling_call",
+    "underwater_call",
+    "wavering_scream",
+    "whine",
+    "whistle",
+    "whistle_double"
+  ],
+  "manifest": {
+    "clips": 441,
+    "per_source": {
+      "giant_otter": 441
+    },
+    "per_label": {
+      "begging_scream": 32,
+      "contact_call": 32,
+      "snort": 32,
+      "begging_scream_gradation": 30,
+      "hum": 30,
+      "growl": 29,
+      "hum_gradation": 29,
+      "contact_call_gradation": 25,
+      "ascending_scream": 25,
+      "bark": 21,
+      "begging_call": 21,
+      "whine": 20,
+      "whistle": 18,
+      "hah": 17,
+      "isolation_call": 16,
+      "whistle_double": 13,
+      "suckling_call": 12,
+      "wavering_scream": 11,
+      "close_call": 10,
+      "hum_short": 9,
+      "underwater_call": 9
+    },
+    "missing_labels": 0,
+    "duplicates_dropped": 441,
+    "sources": [
+      "giant_otter"
+    ]
+  },
+  "clip_level": {
+    "clips": 441,
+    "labels": [
+      "ascending_scream",
+      "bark",
+      "begging_call",
+      "begging_scream",
+      "begging_scream_gradation",
+      "close_call",
+      "contact_call",
+      "contact_call_gradation",
+      "growl",
+      "hah",
+      "hum",
+      "hum_gradation",
+      "hum_short",
+      "isolation_call",
+      "snort",
+      "suckling_call",
+      "underwater_call",
+      "wavering_scream",
+      "whine",
+      "whistle",
+      "whistle_double"
+    ],
+    "folds": 5,
+    "licences": [
+      "CC-BY-4.0"
+    ],
+    "abstention_threshold": 0.6,
+    "fold_mode": "clip_level",
+    "models_run": [
+      "dsp_only",
+      "majority_baseline"
+    ],
+    "feature_blocks": {
+      "dsp": true,
+      "embedding": false,
+      "audioset": false
+    },
+    "augment_copies": 0,
+    "normalised_features": false,
+    "groups": 45,
+    "aggregate": {
+      "majority_baseline": {
+        "macro_f1_mean": 0.006066,
+        "macro_f1_std": 2.6e-05,
+        "accuracy_mean": 0.068029,
+        "balanced_accuracy_mean": 0.047619,
+        "brier_mean": 0.0,
+        "abstention_rate_mean": 0.0,
+        "selective_accuracy_mean": 0.068029
+      },
+      "dsp_only": {
+        "macro_f1_mean": 0.552603,
+        "macro_f1_std": 0.054489,
+        "accuracy_mean": 0.562232,
+        "balanced_accuracy_mean": 0.567007,
+        "brier_mean": 0.594243,
+        "abstention_rate_mean": 0.446782,
+        "selective_accuracy_mean": 0.671833
+      }
+    },
+    "per_fold": [
+      {
+        "fold": 1,
+        "train": 352,
+        "test": 89,
+        "majority_label": "snort",
+        "dsp_only": 0.621264
+      },
+      {
+        "fold": 2,
+        "train": 353,
+        "test": 88,
+        "majority_label": "begging_scream",
+        "dsp_only": 0.46805
+      },
+      {
+        "fold": 3,
+        "train": 353,
+        "test": 88,
+        "majority_label": "contact_call",
+        "dsp_only": 0.574175
+      },
+      {
+        "fold": 4,
+        "train": 353,
+        "test": 88,
+        "majority_label": "snort",
+        "dsp_only": 0.514406
+      },
+      {
+        "fold": 5,
+        "train": 353,
+        "test": 88,
+        "majority_label": "snort",
+        "dsp_only": 0.585122
+      }
+    ],
+    "shuffled_label_control": {
+      "dsp_only_macro_f1_mean": 0.040175
+    }
+  },
+  "recording_grouped": {
+    "clips": 441,
+    "labels": [
+      "ascending_scream",
+      "bark",
+      "begging_call",
+      "begging_scream",
+      "begging_scream_gradation",
+      "close_call",
+      "contact_call",
+      "contact_call_gradation",
+      "growl",
+      "hah",
+      "hum",
+      "hum_gradation",
+      "hum_short",
+      "isolation_call",
+      "snort",
+      "suckling_call",
+      "underwater_call",
+      "wavering_scream",
+      "whine",
+      "whistle",
+      "whistle_double"
+    ],
+    "folds": 5,
+    "licences": [
+      "CC-BY-4.0"
+    ],
+    "abstention_threshold": 0.6,
+    "fold_mode": "group_disjoint",
+    "models_run": [
+      "dsp_only",
+      "majority_baseline"
+    ],
+    "feature_blocks": {
+      "dsp": true,
+      "embedding": false,
+      "audioset": false
+    },
+    "augment_copies": 0,
+    "normalised_features": false,
+    "groups": 441,
+    "aggregate": {
+      "majority_baseline": {
+        "macro_f1_mean": 0.004326,
+        "macro_f1_std": 0.00037,
+        "accuracy_mean": 0.0476,
+        "balanced_accuracy_mean": 0.048622,
+        "brier_mean": 0.0,
+        "abstention_rate_mean": 0.0,
+        "selective_accuracy_mean": 0.0476
+      },
+      "dsp_only": {
+        "macro_f1_mean": 0.532213,
+        "macro_f1_std": 0.038915,
+        "accuracy_mean": 0.569127,
+        "balanced_accuracy_mean": 0.584042,
+        "brier_mean": 0.608407,
+        "abstention_rate_mean": 0.455873,
+        "selective_accuracy_mean": 0.658633
+      }
+    },
+    "per_fold": [
+      {
+        "fold": 1,
+        "train": 352,
+        "test": 89,
+        "majority_label": "contact_call",
+        "dsp_only": 0.592561
+      },
+      {
+        "fold": 2,
+        "train": 353,
+        "test": 88,
+        "majority_label": "snort",
+        "dsp_only": 0.503077
+      },
+      {
+        "fold": 3,
+        "train": 353,
+        "test": 88,
+        "majority_label": "begging_scream_gradation",
+        "dsp_only": 0.497552
+      },
+      {
+        "fold": 4,
+        "train": 353,
+        "test": 88,
+        "majority_label": "begging_scream",
+        "dsp_only": 0.503328
+      },
+      {
+        "fold": 5,
+        "train": 353,
+        "test": 88,
+        "majority_label": "snort",
+        "dsp_only": 0.564546
+      }
+    ],
+    "shuffled_label_control": {
+      "dsp_only_macro_f1_mean": 0.040175
+    }
+  },
+  "session_block_grouped": {
+    "clips": 441,
+    "labels": [
+      "ascending_scream",
+      "bark",
+      "begging_call",
+      "begging_scream",
+      "begging_scream_gradation",
+      "close_call",
+      "contact_call",
+      "contact_call_gradation",
+      "growl",
+      "hah",
+      "hum",
+      "hum_gradation",
+      "hum_short",
+      "isolation_call",
+      "snort",
+      "suckling_call",
+      "underwater_call",
+      "wavering_scream",
+      "whine",
+      "whistle",
+      "whistle_double"
+    ],
+    "folds": 5,
+    "licences": [
+      "CC-BY-4.0"
+    ],
+    "abstention_threshold": 0.6,
+    "fold_mode": "group_disjoint",
+    "models_run": [
+      "dsp_only",
+      "majority_baseline"
+    ],
+    "feature_blocks": {
+      "dsp": true,
+      "embedding": false,
+      "audioset": false
+    },
+    "augment_copies": 0,
+    "normalised_features": false,
+    "groups": 45,
+    "aggregate": {
+      "majority_baseline": {
+        "macro_f1_mean": 0.0,
+        "macro_f1_std": 0.0,
+        "accuracy_mean": 0.0,
+        "balanced_accuracy_mean": 0.0,
+        "brier_mean": 0.0,
+        "abstention_rate_mean": 0.0,
+        "selective_accuracy_mean": 0.0
+      },
+      "dsp_only": {
+        "macro_f1_mean": 0.193102,
+        "macro_f1_std": 0.049235,
+        "accuracy_mean": 0.38321,
+        "balanced_accuracy_mean": 0.389652,
+        "brier_mean": 0.836306,
+        "abstention_rate_mean": 0.437531,
+        "selective_accuracy_mean": 0.49207
+      }
+    },
+    "per_fold": [
+      {
+        "fold": 1,
+        "train": 360,
+        "test": 81,
+        "majority_label": "contact_call",
+        "dsp_only": 0.286494
+      },
+      {
+        "fold": 2,
+        "train": 351,
+        "test": 90,
+        "majority_label": "snort",
+        "dsp_only": 0.181358
+      },
+      {
+        "fold": 3,
+        "train": 351,
+        "test": 90,
+        "majority_label": "begging_scream",
+        "dsp_only": 0.140639
+      },
+      {
+        "fold": 4,
+        "train": 351,
+        "test": 90,
+        "majority_label": "begging_scream",
+        "dsp_only": 0.172091
+      },
+      {
+        "fold": 5,
+        "train": 351,
+        "test": 90,
+        "majority_label": "snort",
+        "dsp_only": 0.184929
+      }
+    ],
+    "shuffled_label_control": {
+      "dsp_only_macro_f1_mean": 0.040175
+    }
+  }
+}

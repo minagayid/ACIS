@@ -131,7 +131,7 @@ def near_duplicate_groups(
 def embed_manifest(
     manifest_path: str | Path,
     audio_root: str | Path,
-    embedder: YamNetEmbedder,
+    embedder: YamNetEmbedder | None,
     *,
     normalise: bool = False,
     keep_waveforms: bool = True,
@@ -147,6 +147,7 @@ def embed_manifest(
     clip_ids: list[str] = []
     labels: list[str] = []
     licences: list[str] = []
+    group_keys: list[str] = []
     dsp_rows: list[list[float]] = []
     embeddings: list[np.ndarray] = []
     scores: list[np.ndarray] = []
@@ -162,16 +163,31 @@ def embed_manifest(
             features = channel_normalise(features)
         if not feature_names:
             feature_names = sorted(features)
-        result = embedder.embed(clip.samples, clip.sample_rate_hz)
+        result = embedder.embed(clip.samples, clip.sample_rate_hz) if embedder is not None else None
         clip_ids.append(str(row["clip_id"]))
         labels.append(str(row["label"]))
         licences.append(str(row["licence"]))
+        # A manifest that knows its recordings says so; otherwise fall back to the
+        # numbering heuristic, which is weaker but never looser than a random split.
+        clip_id = str(row["clip_id"])
+        session = pseudo_session(clip_id)
+        recording = row.get("group")
+        # Prefer the numbering-based session key when the collection has one, because
+        # it is coarser than a recording key and therefore stricter: every clip of a
+        # recording shares its number, so a session block can never split a recording
+        # across folds. Fall back to the recording key when there is no numbering,
+        # which is the only grouping some corpora offer.
+        if session != clip_id:
+            group_keys.append(session)
+        else:
+            group_keys.append(str(recording or clip_id))
         dsp_rows.append([features[name] for name in feature_names])
-        embeddings.append(np.asarray(result.embedding, dtype=np.float64))
-        scores.append(np.asarray(result.class_scores, dtype=np.float64))
+        if result is not None:
+            embeddings.append(np.asarray(result.embedding, dtype=np.float64))
+            scores.append(np.asarray(result.class_scores, dtype=np.float64))
         if keep_waveforms:
             waveforms.append(clip.samples)
-    groups = tuple(pseudo_session(clip_id) for clip_id in clip_ids)
+    groups = tuple(group_keys)
     if dedupe_near_duplicates and waveforms:
         duplicate_groups = near_duplicate_groups(waveforms, 16000, threshold=near_duplicate_threshold)
         groups = tuple(f"{a}|{b}" for a, b in zip(groups, duplicate_groups))
@@ -181,8 +197,8 @@ def embed_manifest(
         licences=licences,
         dsp=np.asarray(dsp_rows, dtype=np.float64),
         dsp_names=feature_names,
-        embeddings=np.vstack(embeddings) if embeddings else np.zeros((0, 0)),
-        audioset_scores=np.vstack(scores) if scores else np.zeros((0, 0)),
+        embeddings=np.vstack(embeddings) if embeddings else np.zeros((len(clip_ids), 0)),
+        audioset_scores=np.vstack(scores) if scores else np.zeros((len(clip_ids), 0)),
         groups=groups,
         waveforms=tuple(waveforms),
     )
@@ -320,11 +336,22 @@ def _blocks(clipset: ClipSet, names: tuple[str, ...]) -> "np.ndarray":
     return np.concatenate(parts, axis=1)
 
 
-def _score(truth: list[str], predicted: list[str], probabilities, label_names: list[str], threshold: float) -> dict[str, float]:
+def _score(
+    truth: list[str],
+    predicted: list[str],
+    probabilities,
+    label_names: list[str],
+    threshold: float,
+    columns: list[str] | None = None,
+) -> dict[str, float]:
     confidence = probabilities.max(axis=1) if probabilities.size else np.zeros(len(truth))
     abstained = confidence < threshold
     kept = ~abstained
-    rows = [{label: float(probabilities[i, c]) for c, label in enumerate(label_names)} for i in range(len(truth))] if probabilities.size else []
+    # A fold whose training set misses a class produces fewer probability columns
+    # than there are labels; the column names come from the model, not from the
+    # corpus, or the Brier rows misalign and the call raises.
+    names = columns if columns is not None else label_names
+    rows = [{label: float(probabilities[i, c]) for c, label in enumerate(names)} for i in range(len(truth))] if probabilities.size else []
     return {
         "count": len(truth),
         "accuracy": round(float(np.mean([a == b for a, b in zip(truth, predicted)])), 6),
@@ -360,13 +387,19 @@ def evaluate_labels(
     pool: dict[str, object] | None = None,
 ) -> dict[str, object]:
     label_names = sorted(set(clipset.labels))
+    available = {
+        "dsp": clipset.dsp.shape[1] > 0,
+        "embedding": clipset.embeddings.shape[1] > 0,
+        "audioset": clipset.audioset_scores.shape[1] > 0,
+    }
+    models = {name: blocks for name, blocks in MODELS.items() if all(available[block] for block in blocks)}
     if use_groups:
         if not clipset.groups:
             raise ValueError("group-disjoint folds need a group key per clip")
         fold_indices = group_folds(list(clipset.groups), folds=folds, seed=seed)
     else:
         fold_indices = stratified_folds(clipset.labels, folds=folds, seed=seed)
-    per_model: dict[str, list[dict[str, float]]] = {name: [] for name in MODELS}
+    per_model: dict[str, list[dict[str, float]]] = {name: [] for name in models}
     fold_reports: list[dict[str, object]] = []
     for fold_number, held_out in enumerate(fold_indices, start=1):
         train_index = [index for index in range(len(clipset.labels)) if index not in set(held_out)]
@@ -376,7 +409,7 @@ def evaluate_labels(
             _score(test.labels, [majority] * len(test.labels), np.zeros((len(test.labels), 0)), label_names, 0.0)
         )
         entry: dict[str, object] = {"fold": fold_number, "train": len(train.labels), "test": len(test.labels), "majority_label": majority}
-        for name, blocks in MODELS.items():
+        for name, blocks in models.items():
             if not blocks:
                 continue
             if pool is not None and augment_copies:
@@ -389,7 +422,9 @@ def evaluate_labels(
             model = SoftmaxRegression(epochs=epochs, seed=seed + fold_number).fit(train_x.tolist(), train_labels)
             probabilities = model.predict_proba(_blocks(test, blocks).tolist())
             predicted = [model.labels[int(row.argmax())] for row in probabilities]
-            summary = _score(test.labels, predicted, probabilities, label_names, abstention_threshold)
+            summary = _score(
+                test.labels, predicted, probabilities, label_names, abstention_threshold, columns=list(model.labels)
+            )
             per_model[name].append(summary)
             entry[name] = summary["macro_f1"]
         fold_reports.append(entry)
@@ -415,8 +450,9 @@ def evaluate_labels(
         shuffled_set = ClipSet(clipset.clip_ids, shuffled_labels, clipset.licences, clipset.dsp, clipset.dsp_names, clipset.embeddings, clipset.audioset_scores)
         control_result = evaluate_labels(shuffled_set, folds=folds, epochs=epochs, abstention_threshold=abstention_threshold, seed=seed + 7, shuffled_control=False)
         control = {
-            "yamnet_embedding_macro_f1_mean": control_result["aggregate"]["yamnet_embedding"]["macro_f1_mean"],
-            "dsp_only_macro_f1_mean": control_result["aggregate"]["dsp_only"]["macro_f1_mean"],
+            f"{name}_macro_f1_mean": row["macro_f1_mean"]
+            for name, row in control_result["aggregate"].items()
+            if name != "majority_baseline"
         }
     return {
         "clips": len(clipset.clip_ids),
@@ -425,6 +461,8 @@ def evaluate_labels(
         "licences": sorted(set(clipset.licences)),
         "abstention_threshold": abstention_threshold,
         "fold_mode": "group_disjoint" if use_groups else "clip_level",
+        "models_run": sorted(models),
+        "feature_blocks": available,
         "augment_copies": augment_copies,
         "normalised_features": normalise_features,
         "groups": len(set(clipset.groups)) if clipset.groups else 0,
@@ -450,8 +488,14 @@ def render_report(payload: dict[str, object], comparison: dict[str, dict[str, fl
         for name in order if name in aggregate
     )
     control = payload.get("shuffled_label_control", {})
-    folds = "\n".join(
-        "| {fold} | {train} | {test} | {majority_label} | {dsp_only:.3f} | {yamnet_embedding:.3f} |".format(**entry)
+    fold_models = [name for name in ("dsp_only", "audioset_concepts", "yamnet_embedding", "fusion") if name in aggregate]
+    header_cells = " | ".join(f"{name} macro-F1" for name in fold_models)
+    folds = "| fold | train | test | majority label | " + header_cells + " |\n"
+    folds += "| ---: | ---: | ---: | --- | " + " | ".join("---:" for _ in fold_models) + " |\n"
+    folds += "\n".join(
+        "| {fold} | {train} | {test} | {majority_label} | ".format(**entry)
+        + " | ".join("{:.3f}".format(entry.get(name, float("nan"))) for name in fold_models)
+        + " |"
         for entry in payload["per_fold"]
     )
     fold_mode = payload.get("fold_mode", "clip_level")

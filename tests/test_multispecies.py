@@ -64,3 +64,33 @@ class ManifestTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecordingGroupTest(unittest.TestCase):
+    """A grouped split must hold out recordings, not just clips."""
+
+    def test_otter_recording_key_comes_from_the_filename(self):
+        from acis.dataset.multispecies import otter_recording
+
+        self.assertEqual(otter_recording("Audio S007_bark.wav"), "S007")
+        self.assertEqual(otter_recording("Audio S441_contact call.wav"), "S441")
+        self.assertIsNone(otter_recording("metadata.csv"))
+
+    def test_manifest_rows_carry_a_group(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from acis.dataset.multispecies import build_manifest
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "giant_otter").mkdir()
+            # Two clips from one recording, so the recording key has to group them.
+            for index, name in enumerate(("Audio S001_bark.wav", "Audio S001_whistle.wav")):
+                (root / "giant_otter" / name).write_bytes(f"not audio {index}, hashed only".encode())
+            output = root / "manifest.jsonl"
+            build_manifest(root, output)
+            rows = [json.loads(line) for line in output.open(encoding="utf-8")]
+            self.assertEqual(len(rows), 2)
+            self.assertEqual({row["group"] for row in rows}, {"S001"})

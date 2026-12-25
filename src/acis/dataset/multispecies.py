@@ -163,6 +163,17 @@ def otter_label(filename: str) -> str | None:
     return normalise_label(match.group(1)) if match else None
 
 
+def otter_recording(filename: str) -> str | None:
+    """The recording a clip came from: ``Audio S007_bark.wav`` -> ``S007``.
+
+    The otter collection holds several vocalisation clips per recording, so a
+    clip-level split lets the same recording appear on both sides of a fold. This
+    key is the thing a grouped split must hold out.
+    """
+    match = re.search(r"Audio[ _](S\d+)_", filename)
+    return match.group(1) if match else None
+
+
 def macaque_label(filename: str) -> str | None:
     match = re.match(r"([A-Za-z]+)\d+\.wav$", filename)
     return normalise_label(match.group(1)) if match else None
@@ -240,12 +251,16 @@ def build_manifest(
                 name = path.name
                 if source.key == "giant_otter":
                     label = otter_label(name)
+                    group = otter_recording(name) or name
                 elif source.key == "macaque":
                     label = macaque_label(name)
+                    group = name
                 elif source.key == "egyptian_fruit_bat":
                     label = bat_label(name, emitters)
+                    group = name
                 else:
                     label = None
+                    group = name
                 if label is None:
                     stats.missing_labels += 1
                     continue
@@ -264,6 +279,7 @@ def build_manifest(
                     "species": source.species,
                     "common_name": source.common_name,
                     "label": label,
+                    "group": group,
                     "label_kind": source.label_kind,
                     "licence": source.licence,
                     "licence_url": source.licence_url,

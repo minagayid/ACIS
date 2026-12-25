@@ -233,7 +233,26 @@ is not a number.
 
 Macro-F1, five folds. The stricter split costs about seven points on measured
 features; augmentation buys them back for the embedding (+0.046) and for fusion
-(+0.059), which ends up slightly above its own clip-level score. The shuffled-label
+(+0.059), which ends up slightly above its own clip-level score.
+
+**That group-disjoint column was not as strict as it looked, and this table is
+partly superseded.** With near-duplicate clustering switched on, every clip
+becomes its own group (441 groups for 441 clips), so the split is close to
+clip-level. Re-run on the current code with the manifest's own keys, measured
+features score:
+
+| Split | Macro-F1 |
+| --- | ---: |
+| clip-level | 0.553 |
+| recordings held out | 0.532 |
+| ten consecutive recordings held out (strictest available) | **0.193** |
+| majority baseline, same folds | 0.004 |
+
+So 35% of the clip-level figure survives the strictest split, and the number to
+quote for measured features on this corpus is **0.193**, not 0.553. The embedding
+and fusion rows above could not be re-measured here (no TFLite runtime on this
+machine) and stand as the earlier run's numbers under a split that was weaker than
+its label. See [`evaluations/otter-splits.md`](evaluations/otter-splits.md). The shuffled-label
 control stays at 0.054 either way, so the signal is not an artefact of the split.
 
 Two facts about this corpus that a reader should have. Every recording is stored
