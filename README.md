@@ -139,7 +139,14 @@ On 13,431 real bark units from 50 dogs, with whole dogs held out:
   [`evaluations/identity-control.md`](evaluations/identity-control.md)). The
   earlier published number for this control, 0.004, came from a probe that fitted
   an empty matrix when no TFLite runtime was present, and was corrected rather
-  than kept.
+  than kept.;
+- age group is not recoverable from bark-sequence statistics either. Per-dog
+  sequence features (38 of them: symbol frequencies, transition entropy, length,
+  repeat rate, with means and spreads) give dog-level 0.400 against 0.280 for the
+  majority label on five dog-disjoint folds, but the difference is +0.120 with a
+  95% interval of -0.120 to +0.360 that includes zero, a permutation p of 0.104,
+  and leave-one-dog-out is worse than the baseline (0.320 against 0.400). See
+  [`evaluations/age-from-sequences.md`](evaluations/age-from-sequences.md).
 
 ## A pretrained encoder on the same bark sequences (negative result)
 
