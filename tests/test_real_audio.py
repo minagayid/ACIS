@@ -183,3 +183,58 @@ class ContextLabelTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             _labels_for([self._unit("seg_a", "")], "context")
+
+
+@unittest.skipUnless(HAVE_NUMPY, "needs numpy")
+class IdentityControlTest(unittest.TestCase):
+    """The identity probe must read a representation that exists."""
+
+    def _dataset(self, *, dsp_width: int, embedding_width: int, dogs: int = 5, units_per_dog: int = 8):
+        from acis.dataset.canine import CanineUnit
+        from acis.evaluation.real_audio import CorpusDataset
+
+        units = []
+        rows = []
+        for dog_index in range(dogs):
+            for unit_index in range(units_per_dog):
+                dog = f"dog_{dog_index}"
+                units.append(
+                    CanineUnit(
+                        segment_id=f"{dog}_u{unit_index}",
+                        recording_id=f"{dog}_r{unit_index % 2}",
+                        dog_id=dog,
+                        breed="husky",
+                        age_months=12.0,
+                        age_group="adult",
+                        transcript=(),
+                        transcript_collapsed=(),
+                        audio_path="clip.wav",
+                        duration_ms=100,
+                        has_barkseq_audio=False,
+                    )
+                )
+                # A per-dog offset, so the block is genuinely separable.
+                rows.append([float(dog_index)] + [0.01 * unit_index] * (dsp_width - 1))
+        return CorpusDataset(
+            segment_ids=[unit.segment_id for unit in units],
+            units=units,
+            dsp=np.asarray(rows, dtype=float).reshape(len(units), dsp_width),
+            dsp_names=[f"f{index}" for index in range(dsp_width)],
+            embeddings=np.zeros((len(units), embedding_width)),
+            audioset_scores=np.zeros((len(units), 0)),
+            audioset_names=[],
+            embedding_model="none",
+        )
+
+    def test_probe_falls_back_to_measured_features(self):
+        from acis.evaluation.real_audio import evaluate_identity_control
+
+        payload = evaluate_identity_control(self._dataset(dsp_width=3, embedding_width=0))
+        self.assertEqual(payload["feature_block"], "dsp")
+        self.assertGreater(payload["top1_accuracy"], payload["chance_top1"])
+
+    def test_probe_refuses_an_empty_block(self):
+        from acis.evaluation.real_audio import evaluate_identity_control
+
+        with self.assertRaises(ValueError):
+            evaluate_identity_control(self._dataset(dsp_width=0, embedding_width=0))

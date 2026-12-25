@@ -1,0 +1,26 @@
+{
+  "corpus": "ArlingtonCL2/Canine-Age-Transition-Vocalization-Dataset, CC BY-NC-SA 4.0, fetched not committed",
+  "units": 4254,
+  "dogs": 25,
+  "recordings": 3458,
+  "session_disjoint": {
+    "task": "dog_identity_control",
+    "feature_block": "dsp",
+    "feature_width": 23,
+    "dogs": 25,
+    "train_units": 3203,
+    "test_units": 1051,
+    "held_out_sequences": 864,
+    "top1_accuracy": 0.285442,
+    "top5_accuracy": 0.719315,
+    "chance_top1": 0.04,
+    "chance_top5": 0.2,
+    "macro_f1": 0.184952
+  },
+  "clip_level_leaky": {
+    "train_units": 3190,
+    "test_units": 1064,
+    "top1_accuracy": 0.301692,
+    "top5_accuracy": 0.702068
+  }
+}

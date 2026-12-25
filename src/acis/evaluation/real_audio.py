@@ -384,16 +384,33 @@ def evaluate_identity_control(
     learning_rate: float = 0.08,
     l2: float = 1e-3,
     seed: int = 20261222,
+    block: str = "auto",
 ) -> dict[str, object]:
-    """Can the embedding tell individual dogs apart?
+    """Can the representation tell individual dogs apart?
 
     This is the shortcut diagnostic the repository's roadmap asks for. If the
     representation cannot separate dogs at all, every cross-dog result is noise.
     Whole bark sequences (sessions) are held out, never single clips, so the
     score is not a near-duplicate lookup.
+
+    ``block`` picks the representation. It used to read the YAMNet embedding
+    unconditionally, which meant that on a machine without a TFLite runtime the
+    probe fitted an empty matrix and returned chance by construction - a chance
+    result about nothing. It now uses the embedding when one is loaded and the
+    measured features otherwise, and the payload names which one ran.
     """
 
     units = dataset.units
+    if block == "auto":
+        block = "embedding" if dataset.embeddings.shape[1] > 0 else "dsp"
+    if block == "embedding":
+        features = dataset.embeddings
+    elif block == "dsp":
+        features = dataset.dsp
+    else:  # pragma: no cover - guarded by the caller
+        raise ValueError(f"unknown feature block: {block}")
+    if features.shape[1] == 0:
+        raise ValueError(f"the {block} block is empty, so an identity probe on it would be chance by construction")
     labels = [unit.dog_id for unit in units]
     dogs = sorted(set(labels))
     sessions = sorted({unit.recording_id for unit in units})
@@ -405,14 +422,16 @@ def evaluate_identity_control(
     if len(test_index) < len(dogs) or len(train_index) < len(dogs):
         raise ValueError("not enough held-out sessions for the identity control")
     model = SoftmaxRegression(epochs=epochs, learning_rate=learning_rate, l2=l2, seed=seed)
-    model.fit(dataset.embeddings[train_index].tolist(), [labels[i] for i in train_index])
-    probabilities = model.predict_proba(dataset.embeddings[test_index].tolist())
+    model.fit(features[train_index].tolist(), [labels[i] for i in train_index])
+    probabilities = model.predict_proba(features[test_index].tolist())
     truth = [labels[i] for i in test_index]
     predicted = [model.labels[int(row.argmax())] for row in probabilities]
     top5 = np.argsort(probabilities, axis=1)[:, -5:]
     top5_hits = sum(truth[row] in {model.labels[int(column)] for column in top5[row]} for row in range(len(truth)))
     return {
         "task": "dog_identity_control",
+        "feature_block": block,
+        "feature_width": int(features.shape[1]),
         "dogs": len(dogs),
         "train_units": len(train_index),
         "test_units": len(test_index),
@@ -585,7 +604,7 @@ Mean over folds: MAE {regression['mae_months_mean']:.1f} months vs {regression['
 
 ## Controls
 
-Dog identity control (whole bark sequences held out, 50-way): top-1 {identity_top1:.3f}, top-5 {identity_top5:.3f} against chance {identity_chance1:.3f} / {identity_chance5:.3f} over {identity_dogs} dogs. This is the shortcut diagnostic: without it, a cross-dog result could be noise.
+Dog identity control (whole recordings held out, {identity_dogs}-way): top-1 {identity_top1:.3f}, top-5 {identity_top5:.3f} against chance {identity_chance1:.3f} / {identity_chance5:.3f} over {identity_dogs} dogs. This is the shortcut diagnostic: without it, a cross-dog result could be noise.
 
 Longitudinal age tracking (train on a dog's earlier recordings, score its later ones): pooled Spearman {long_spearman:.3f}, median per-dog Spearman {long_median:.3f}, {long_positive} of {long_dogs} dogs positive; pooled MAE {long_mae:.1f} months.
 

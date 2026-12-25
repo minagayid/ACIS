@@ -132,7 +132,14 @@ On 13,431 real bark units from 50 dogs, with whole dogs held out:
 - where a unit sits in its bark sequence (start / middle / end) comes back at
   chance once whole dogs are held out: balanced accuracy 0.374 against 0.333 for
   the majority baseline, and dog-level accuracy 0.70 against 0.80. That is a
-  negative result and is reported as one.
+  negative result and is reported as one;
+- the 26 measured features carry a per-dog signature on their own: identity
+  control top-1 0.285 and top-5 0.719 against 0.040 / 0.200 chance over 25 dogs,
+  with whole recordings held out (see
+  [`evaluations/identity-control.md`](evaluations/identity-control.md)). The
+  earlier published number for this control, 0.004, came from a probe that fitted
+  an empty matrix when no TFLite runtime was present, and was corrected rather
+  than kept.
 
 ## A pretrained encoder on the same bark sequences (negative result)
 
