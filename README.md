@@ -236,9 +236,10 @@ features; augmentation buys them back for the embedding (+0.046) and for fusion
 (+0.059), which ends up slightly above its own clip-level score.
 
 **That group-disjoint column was not as strict as it looked, and this table is
-partly superseded.** With near-duplicate clustering switched on, every clip
-becomes its own group (441 groups for 441 clips), so the split is close to
-clip-level. Re-run on the current code with the manifest's own keys, measured
+partly superseded.** With near-duplicate clustering switched on, the cluster id
+was appended to the group key, so almost every clip became a group of its own:
+401 groups for 441 clips, 383 of them singletons. A split where 95% of test items
+stand alone is a clip-level split with a stricter name. Re-run on the current code with the manifest's own keys, measured
 features score:
 
 | Split | Macro-F1 |
@@ -252,7 +253,12 @@ So 35% of the clip-level figure survives the strictest split, and the number to
 quote for measured features on this corpus is **0.193**, not 0.553. The embedding
 and fusion rows above could not be re-measured here (no TFLite runtime on this
 machine) and stand as the earlier run's numbers under a split that was weaker than
-its label. See [`evaluations/otter-splits.md`](evaluations/otter-splits.md). The shuffled-label
+its label. See [`evaluations/otter-splits.md`](evaluations/otter-splits.md).
+
+Every other published table was checked the same way - the fold-building line read,
+the grouping key recorded next to the number - in
+[`evaluations/split-audit.md`](evaluations/split-audit.md). One table was
+mislabelled (this one); the rest hold out what they claim. The shuffled-label
 control stays at 0.054 either way, so the signal is not an artefact of the split.
 
 Two facts about this corpus that a reader should have. Every recording is stored
