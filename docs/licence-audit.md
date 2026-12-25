@@ -44,6 +44,27 @@ rather than assumed blocked:
 * the 2004 paper's data-availability statement was **not** verified: the
   publisher page is paywalled, so this audit makes no claim either way about it.
 
+### The unblock path, recorded for the day it is worth spending
+
+Who: the dataset holder. Both archive.org items are uploaded by
+`radek@earthspecies.org` into the `earth-species-project` collection, and the
+Earth Species Project library page is the closest thing to a distributor.
+
+What to ask: written terms for `dog_barks` (694 recordings) and `dog-barks-raw`
+(4,672), covering research use, local computation of derived features, and
+publication of aggregate metrics and of a model trained on it - the same three
+things this audit asks of every source. A one-line statement on the item itself,
+or a short written reply, is enough; a general "open for research" is not, because
+it does not say what may be published.
+
+What happens then: the manifest builder already reads the three contexts from the
+filenames (`dogs_label`), the evaluator already has a `context` task that refuses
+an unlabelled corpus, and `evaluations/context-real-segments.md` already measures
+the route on real segments. So a stated licence would turn the six-label model
+from a contract demonstration into a real result in one run, dog-disjoint.
+
+No request has been sent. Sending one is the user's call, from his own mailbox.
+
 Under the rule in this document - no stated terms means the corpus stays out -
 the dog collection is not fetched and not used. The context model stays a
 fixture demonstration, and the limit is written into

@@ -253,7 +253,14 @@ The repository enforces the following vocabulary in its documentation and API re
 - `associated_context`, not “meaning”;
 - `hypothesis`, not “translation”;
 - `predictive_confidence`, an uncalibrated baseline score until calibration is demonstrated, not a probability of animal intent;
-- `abstained`, when evidence is weak or out of distribution;
+- `abstained`, when evidence is weak or out of distribution. Abstention is a safety
+  property, not an accuracy knob: the sweep in
+  [`evaluations/abstention-sweep.md`](evaluations/abstention-sweep.md) raises the
+  threshold from 0 to 0.95 on the real canine corpus and selective accuracy never
+  rises above the all-answer accuracy - at 0.6 the model answers 6.6% of units and
+  is right 11.0% of the time, against 17.7% when it answers everything. So the
+  default keeps the model quiet rather than making it sharper, and this repository
+  does not claim the second;
 - `evidence`, with retrievable examples and metadata provenance.
 
 Do not use random clip-level splits. Clips from one session can share identity, room acoustics, equipment, background events, and observer behavior. The example evaluator splits by animal and keeps session/site metadata attached for later audits.

@@ -1,0 +1,181 @@
+{
+  "corpus": "ArlingtonCL2/Canine-Age-Transition-Vocalization-Dataset, CC BY-NC-SA 4.0, fetched not committed",
+  "task": "age_group",
+  "labels": [
+    "adolescent",
+    "adult",
+    "juvenile",
+    "puppy",
+    "senior"
+  ],
+  "units": 4254,
+  "dogs": 25,
+  "folds": 5,
+  "model": "SoftmaxRegression over 26 measured features, one model per fold",
+  "sweep": [
+    {
+      "threshold": 0.0,
+      "coverage": 1.0,
+      "answered": 4254,
+      "selective_accuracy": 0.177,
+      "majority_accuracy_at_same_coverage": 0.1646,
+      "selective_macro_f1": 0.177
+    },
+    {
+      "threshold": 0.05,
+      "coverage": 1.0,
+      "answered": 4254,
+      "selective_accuracy": 0.177,
+      "majority_accuracy_at_same_coverage": 0.1646,
+      "selective_macro_f1": 0.177
+    },
+    {
+      "threshold": 0.1,
+      "coverage": 1.0,
+      "answered": 4254,
+      "selective_accuracy": 0.177,
+      "majority_accuracy_at_same_coverage": 0.1646,
+      "selective_macro_f1": 0.177
+    },
+    {
+      "threshold": 0.15,
+      "coverage": 1.0,
+      "answered": 4254,
+      "selective_accuracy": 0.177,
+      "majority_accuracy_at_same_coverage": 0.1646,
+      "selective_macro_f1": 0.177
+    },
+    {
+      "threshold": 0.2,
+      "coverage": 1.0,
+      "answered": 4254,
+      "selective_accuracy": 0.177,
+      "majority_accuracy_at_same_coverage": 0.1646,
+      "selective_macro_f1": 0.177
+    },
+    {
+      "threshold": 0.25,
+      "coverage": 0.9767,
+      "answered": 4155,
+      "selective_accuracy": 0.1767,
+      "majority_accuracy_at_same_coverage": 0.1661,
+      "selective_macro_f1": 0.1767
+    },
+    {
+      "threshold": 0.3,
+      "coverage": 0.8157,
+      "answered": 3470,
+      "selective_accuracy": 0.1729,
+      "majority_accuracy_at_same_coverage": 0.1646,
+      "selective_macro_f1": 0.1742
+    },
+    {
+      "threshold": 0.35,
+      "coverage": 0.5884,
+      "answered": 2503,
+      "selective_accuracy": 0.1642,
+      "majority_accuracy_at_same_coverage": 0.1574,
+      "selective_macro_f1": 0.1649
+    },
+    {
+      "threshold": 0.4,
+      "coverage": 0.3898,
+      "answered": 1658,
+      "selective_accuracy": 0.1538,
+      "majority_accuracy_at_same_coverage": 0.1496,
+      "selective_macro_f1": 0.1556
+    },
+    {
+      "threshold": 0.45,
+      "coverage": 0.256,
+      "answered": 1089,
+      "selective_accuracy": 0.1414,
+      "majority_accuracy_at_same_coverage": 0.1276,
+      "selective_macro_f1": 0.1433
+    },
+    {
+      "threshold": 0.5,
+      "coverage": 0.1627,
+      "answered": 692,
+      "selective_accuracy": 0.1243,
+      "majority_accuracy_at_same_coverage": 0.0939,
+      "selective_macro_f1": 0.1251
+    },
+    {
+      "threshold": 0.55,
+      "coverage": 0.1065,
+      "answered": 453,
+      "selective_accuracy": 0.1104,
+      "majority_accuracy_at_same_coverage": 0.0795,
+      "selective_macro_f1": 0.1094
+    },
+    {
+      "threshold": 0.6,
+      "coverage": 0.0661,
+      "answered": 281,
+      "selective_accuracy": 0.1103,
+      "majority_accuracy_at_same_coverage": 0.089,
+      "selective_macro_f1": 0.1124
+    },
+    {
+      "threshold": 0.65,
+      "coverage": 0.0395,
+      "answered": 168,
+      "selective_accuracy": 0.0833,
+      "majority_accuracy_at_same_coverage": 0.0714,
+      "selective_macro_f1": 0.0817
+    },
+    {
+      "threshold": 0.7,
+      "coverage": 0.0233,
+      "answered": 99,
+      "selective_accuracy": 0.0606,
+      "majority_accuracy_at_same_coverage": 0.0909,
+      "selective_macro_f1": 0.0453
+    },
+    {
+      "threshold": 0.75,
+      "coverage": 0.012,
+      "answered": 51,
+      "selective_accuracy": 0.0588,
+      "majority_accuracy_at_same_coverage": 0.0784,
+      "selective_macro_f1": 0.0353
+    },
+    {
+      "threshold": 0.8,
+      "coverage": 0.0068,
+      "answered": 29,
+      "selective_accuracy": 0.0345,
+      "majority_accuracy_at_same_coverage": 0.069,
+      "selective_macro_f1": 0.0174
+    },
+    {
+      "threshold": 0.85,
+      "coverage": 0.0038,
+      "answered": 16,
+      "selective_accuracy": 0.0,
+      "majority_accuracy_at_same_coverage": 0.0,
+      "selective_macro_f1": 0.0
+    },
+    {
+      "threshold": 0.9,
+      "coverage": 0.0019,
+      "answered": 8,
+      "selective_accuracy": 0.0,
+      "majority_accuracy_at_same_coverage": 0.0,
+      "selective_macro_f1": 0.0
+    },
+    {
+      "threshold": 0.95,
+      "coverage": 0.0005,
+      "answered": 2,
+      "selective_accuracy": 0.0,
+      "majority_accuracy_at_same_coverage": 0.0,
+      "selective_macro_f1": 0.0
+    }
+  ],
+  "current_defaults": {
+    "cli_default": 0.6,
+    "shipped_artifact": 0.55
+  }
+}
