@@ -42,7 +42,10 @@ the number to quote.
 
 Not re-measurable here: the YAMNet embedding, AudioSet and fusion rows need a
 TFLite runtime this machine does not have. They stand as earlier numbers measured
-under the split described above, which was weaker than its label.
+under the split described above, which was weaker than its label. That status is
+permanent until someone re-runs them: they are weaker-split numbers, not numbers
+awaiting a fix, and they should be quoted with the caveat rather than as the
+strictest available figure.
 
 ## A class of failure, not an incident
 

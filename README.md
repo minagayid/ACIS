@@ -1,6 +1,6 @@
 # ACIS Context Lab
 
-[Run the context lab](#quick-start) · [Read scientific limits](#scientific-guardrails) · [Explore the research question](#research-question-for-the-first-vertical-slice)
+[Run the context lab](#quick-start) · [Read scientific limits](#scientific-guardrails) · [Explore the research question](#research-question-for-the-first-vertical-slice) · [Check how each number's split was audited](evaluations/split-audit.md)
 
 ACIS Context Lab is a small, reproducible research scaffold for studying animal vocalizations in context.
 
@@ -253,7 +253,9 @@ So 35% of the clip-level figure survives the strictest split, and the number to
 quote for measured features on this corpus is **0.193**, not 0.553. The embedding
 and fusion rows above could not be re-measured here (no TFLite runtime on this
 machine) and stand as the earlier run's numbers under a split that was weaker than
-its label. See [`evaluations/otter-splits.md`](evaluations/otter-splits.md).
+its label. That is a property of those numbers, not a pending task: until someone
+runs them on a stricter split, they are the weaker-split numbers and should be
+quoted with that sentence attached. See [`evaluations/otter-splits.md`](evaluations/otter-splits.md).
 
 Every other published table was checked the same way - the fold-building line read,
 the grouping key recorded next to the number - in
