@@ -133,6 +133,14 @@ def _labels_for(units: list[CanineUnit], task: str) -> list[str]:
             "start" if unit.position_ratio < 0.34 else ("end" if unit.position_ratio > 0.66 else "middle")
             for unit in units
         ]
+    if task == "context":
+        # Operational context labels as the corpus defines them (for the
+        # Yin & McCowan recordings: aggression, play, contact). This is a
+        # behavioural label, so a dog-disjoint split is the only honest one.
+        missing = [unit.segment_id for unit in units if not unit.context_label]
+        if missing:
+            raise ValueError(f"{len(missing)} units carry no context label, first: {missing[0]}")
+        return [unit.context_label for unit in units]
     if task == "vocalization_type":
         # Every clip in this corpus is an annotated bark unit.
         return ["bark" for _ in units]

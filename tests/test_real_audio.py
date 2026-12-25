@@ -142,3 +142,44 @@ class LanguageModelTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ContextLabelTest(unittest.TestCase):
+    """The context task reads the corpus's own labels and refuses to guess."""
+
+    def _unit(self, segment_id: str, label: str):
+        from acis.dataset.canine import CanineUnit
+
+        return CanineUnit(
+            segment_id=segment_id,
+            recording_id="rec",
+            dog_id="dog_1",
+            breed="husky",
+            age_months=12.0,
+            age_group="adult",
+            transcript=(),
+            transcript_collapsed=(),
+            audio_path=f"{segment_id}.wav",
+            duration_ms=200,
+            has_barkseq_audio=False,
+            context_label=label,
+        )
+
+    def test_context_labels_round_trip_through_the_manifest(self):
+        from acis.dataset.canine import CanineUnit
+
+        unit = self._unit("seg_a", "play_context")
+        restored = CanineUnit.from_dict(unit.to_dict())
+        self.assertEqual(restored.context_label, "play_context")
+
+    def test_context_task_returns_the_corpus_labels(self):
+        from acis.evaluation.real_audio import _labels_for
+
+        units = [self._unit("seg_a", "play_context"), self._unit("seg_b", "alert_context")]
+        self.assertEqual(_labels_for(units, "context"), ["play_context", "alert_context"])
+
+    def test_context_task_refuses_a_corpus_without_labels(self):
+        from acis.evaluation.real_audio import _labels_for
+
+        with self.assertRaises(ValueError):
+            _labels_for([self._unit("seg_a", "")], "context")

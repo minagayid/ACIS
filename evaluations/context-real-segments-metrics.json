@@ -1,0 +1,154 @@
+{
+  "service": "http://127.0.0.1:8099",
+  "health": {
+    "annotation_count": 16,
+    "audio_route": "measured",
+    "claims_policy": "context-associated hypothesis; not a translation or intent claim",
+    "inference_mode": "artifact",
+    "model_loaded": true,
+    "recording_count": 16,
+    "service": "acis-context-lab",
+    "status": "ok",
+    "training_dataset": "synthetic_fixture",
+    "unsafe_exposure": false
+  },
+  "clips": 263,
+  "dogs": 25,
+  "corpus": "ArlingtonCL2/Canine-Age-Transition-Vocalization-Dataset, CC BY-NC-SA 4.0, fetched not committed",
+  "trained_on": [
+    "synthetic_fixture"
+  ],
+  "labels": {
+    "(abstained)": 244,
+    "separation_context": 6,
+    "food_context": 10,
+    "alert_context": 3
+  },
+  "abstained": 244,
+  "abstention_rate": 0.9278,
+  "abstention_reasons": {
+    "low_confidence": 34,
+    "out_of_distribution_heuristic": 210
+  },
+  "mean_confidence": 0.5195,
+  "median_min_centroid_distance": 5.249,
+  "mean_latency_ms": 4,
+  "median_latency_ms": 3,
+  "mean_probability_mass": {
+    "alert_context": 0.2652,
+    "food_context": 0.3642,
+    "play_context": 0.0998,
+    "separation_context": 0.2707
+  },
+  "examples": [
+    {
+      "segment_id": "dog_000076_video_000074_barkseq_045733_bu_066008",
+      "dog_id": "dog_000076",
+      "duration_ms": 148,
+      "feature_source": "measured",
+      "trained_on": "synthetic_fixture",
+      "context_claim": "contract demonstration only: no real corpus carries these context labels yet",
+      "predicted_label": null,
+      "confidence": 0.469024,
+      "abstained": true,
+      "abstention_reason": "low_confidence",
+      "min_centroid_distance": 3.6325,
+      "ood_flags": [],
+      "probabilities": {
+        "alert_context": 0.416592,
+        "food_context": 0.469024,
+        "play_context": 0.043259,
+        "separation_context": 0.071125
+      },
+      "latency_ms": 198
+    },
+    {
+      "segment_id": "dog_000076_video_000906_barkseq_045488_bu_065732",
+      "dog_id": "dog_000076",
+      "duration_ms": 612,
+      "feature_source": "measured",
+      "trained_on": "synthetic_fixture",
+      "context_claim": "contract demonstration only: no real corpus carries these context labels yet",
+      "predicted_label": null,
+      "confidence": 0.486519,
+      "abstained": true,
+      "abstention_reason": "low_confidence",
+      "min_centroid_distance": 2.9826,
+      "ood_flags": [],
+      "probabilities": {
+        "alert_context": 0.077882,
+        "food_context": 0.418261,
+        "play_context": 0.017338,
+        "separation_context": 0.486519
+      },
+      "latency_ms": 6
+    },
+    {
+      "segment_id": "dog_000076_video_001914_barkseq_045730_bu_066005",
+      "dog_id": "dog_000076",
+      "duration_ms": 316,
+      "feature_source": "measured",
+      "trained_on": "synthetic_fixture",
+      "context_claim": "contract demonstration only: no real corpus carries these context labels yet",
+      "predicted_label": null,
+      "confidence": 0.346282,
+      "abstained": true,
+      "abstention_reason": "out_of_distribution_heuristic",
+      "min_centroid_distance": 9.6334,
+      "ood_flags": [
+        "far_from_training_centroids"
+      ],
+      "probabilities": {
+        "alert_context": 0.246894,
+        "food_context": 0.346282,
+        "play_context": 0.208083,
+        "separation_context": 0.198741
+      },
+      "latency_ms": 4
+    },
+    {
+      "segment_id": "dog_000076_video_002692_barkseq_045601_bu_065866",
+      "dog_id": "dog_000076",
+      "duration_ms": 372,
+      "feature_source": "measured",
+      "trained_on": "synthetic_fixture",
+      "context_claim": "contract demonstration only: no real corpus carries these context labels yet",
+      "predicted_label": null,
+      "confidence": 0.489,
+      "abstained": true,
+      "abstention_reason": "out_of_distribution_heuristic",
+      "min_centroid_distance": 6.6535,
+      "ood_flags": [
+        "far_from_training_centroids"
+      ],
+      "probabilities": {
+        "alert_context": 0.118193,
+        "food_context": 0.37873,
+        "play_context": 0.014076,
+        "separation_context": 0.489
+      },
+      "latency_ms": 4
+    },
+    {
+      "segment_id": "dog_000076_video_003479_barkseq_045493_bu_065740",
+      "dog_id": "dog_000076",
+      "duration_ms": 1096,
+      "feature_source": "measured",
+      "trained_on": "synthetic_fixture",
+      "context_claim": "contract demonstration only: no real corpus carries these context labels yet",
+      "predicted_label": "separation_context",
+      "confidence": 0.7409,
+      "abstained": false,
+      "abstention_reason": null,
+      "min_centroid_distance": 3.3958,
+      "ood_flags": [],
+      "probabilities": {
+        "alert_context": 0.047493,
+        "food_context": 0.207547,
+        "play_context": 0.004059,
+        "separation_context": 0.7409
+      },
+      "latency_ms": 7
+    }
+  ]
+}

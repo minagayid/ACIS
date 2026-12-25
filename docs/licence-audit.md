@@ -15,7 +15,7 @@ it is simply not usable until someone establishes the terms.
 | Giant otter (PLOS ONE 0112562) | *Pteronura brasiliensis* | 22 vocalization types, functional names (contact call, isolation call, begging call, growl, whistle, ...) | CC BY 4.0 | allowed with attribution | allowed | **usable** |
 | Macaque coo calls (archive.org `macaque_coo_calls`) | *Macaca mulatta* | individual (annotation file not yet obtained) | CC0 1.0 | allowed | allowed | audio usable, **labels unresolved** |
 | Egyptian fruit bat 10k (archive.org `egyptian_fruit_bats_10k`) | *Rousettus aegyptiacus* | emitter id only (the 10k subset has no context/behaviour labels) | CC BY-ND 4.0 | verbatim copies only, **no distributed derivatives** | allowed | **usable, with the ND restriction** |
-| Dog barks (Yin & McCowan 2004) | *Canis lupus familiaris* | 3 contexts: aggression, play, contact | **unverified** (archive.org items carry no licence; the 2004 paper grants none) | unknown | unknown | **blocked** |
+| Dog barks (Yin & McCowan 2004) | *Canis lupus familiaris* | 3 contexts: aggression, play, contact | **unverified**, re-checked 2026-12-25: archive.org items `dog_barks` and `dog-barks-raw` carry no `licenseurl` and no `rights` field; the Earth Species Project library README describes the data and asks for a citation but states no terms; a third-party Hugging Face mirror declares `cc-by-4.0` for the whole collection, which is the mirror's claim, not the holder's | unknown | unknown | **blocked** |
 | Zebra finch (figshare 11905533) | *Taeniopygia guttata* | 11 call types, functional names | **unverified** (figshare record returns no licence: default all rights reserved) | unknown | unknown | **blocked** |
 | Birds / NIPS4B (archive.org `bird_songs`) | 87 species | species | **unverified** | unknown | unknown | **blocked** |
 | Orca (Orcasound, archive.org `orcas_classification`) | *Orcinus orca* | call present / absent | **unverified** | unknown | unknown | **blocked** |
@@ -24,6 +24,30 @@ it is simply not usable until someone establishes the terms.
 | AudioSet | many | labels + ontology | audio not redistributable (YouTube-derived) | **no** | no | ontology used through YAMNet only |
 | Xeno-canto | very many | recording metadata | per-recording CC licence, varies by clip | varies | varies | **blocked**: API v3 requires an account key |
 | Watkins marine mammal (WHOI) | marine mammals | — | not read (WHOI page failed to load, TLS error) | unknown | unknown | **blocked pending reading** |
+
+## Re-check: the dog corpus (2026-12-25)
+
+The six-label context model in this repository is a contract demonstration on a
+16-segment fixture, and the one corpus that would change that is the dog bark
+collection with aggression / play / contact labels. It was re-read before use
+rather than assumed blocked:
+
+* archive.org `dog_barks` (694 recordings) and `dog-barks-raw` (4,672) both
+  return metadata with **no `licenseurl` and no `rights` field**; the uploader is
+  `radek@earthspecies.org` and the collection is `earth-species-project`;
+* the Earth Species Project library page for the dataset (`dogs/README.md`)
+  describes the recording setup, links both archive items and asks for a
+  citation. It states no licence and no terms of use;
+* a Hugging Face mirror (`cgeorgiaw/animal-sounds`) declares `license:
+  cc-by-4.0` for the whole collection. A mirror is not the holder, and its card
+  gives no evidence of authority to relicense, so it is not treated as terms;
+* the 2004 paper's data-availability statement was **not** verified: the
+  publisher page is paywalled, so this audit makes no claim either way about it.
+
+Under the rule in this document - no stated terms means the corpus stays out -
+the dog collection is not fetched and not used. The context model stays a
+fixture demonstration, and the limit is written into
+`evaluations/context-real-segments.md` instead of being papered over.
 
 ## What the audit changed
 

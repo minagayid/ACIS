@@ -90,6 +90,13 @@ not a trained result - and the API now says so itself: `/health` reports
 `trained_on` plus `context_claim: "contract demonstration only: no real corpus
 carries these context labels yet"`. Real audio is measured end to end and real
 corpora are evaluated (age group, breed, species), but not on these labels.
+The route has now also been run on real bark segments - 263 segments from 25 dogs
+of the canine corpus, posted to `POST /v1/audio` - and the result is reported in
+[`evaluations/context-real-segments.md`](evaluations/context-real-segments.md):
+92.8% of them were abstained on, 210 of those because they sat far from every
+training centroid. That is the model saying it does not know these animals, which
+is the honest outcome for a fixture-trained model, and it is not an accuracy
+number because these clips carry no labels for these contexts.
 
 Start the service with `--allow-synthetic` only for a contract demo; use `--model`
 with an artifact trained from a separate training manifest for a real holdout

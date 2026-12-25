@@ -46,6 +46,9 @@ class CanineUnit:
     has_barkseq_audio: bool
     # Where the unit sits inside its parent bark sequence, 0.0 = first.
     position_ratio: float = 0.0
+    # Operational context label, when the corpus supplies one. Empty for corpora
+    # that annotate only age, breed or emitter.
+    context_label: str = ""
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -61,6 +64,7 @@ class CanineUnit:
             "duration_ms": self.duration_ms,
             "has_barkseq_audio": self.has_barkseq_audio,
             "position_ratio": round(self.position_ratio, 6),
+            "context_label": self.context_label,
             "dataset_id": DATASET_ID,
             "dataset_license": DATASET_LICENSE,
         }
@@ -80,6 +84,7 @@ class CanineUnit:
             duration_ms=int(data["duration_ms"]),
             has_barkseq_audio=bool(data.get("has_barkseq_audio", False)),
             position_ratio=float(data.get("position_ratio", 0.0)),
+            context_label=str(data.get("context_label", "")),
         )
 
 
