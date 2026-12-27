@@ -4,6 +4,18 @@
 
 ACIS Context Lab is a small, reproducible research scaffold for studying animal vocalizations in context.
 
+## Read a synthetic evaluation
+
+```mermaid
+flowchart LR
+    A["Example corpus"] --> B["Validation"] --> C["Held-out evaluation"]
+    B --> D["Review report"]
+    style A fill:#16324f,stroke:#16324f,color:#fff
+    style C fill:#d1fae5,stroke:#0f766e,color:#134e4a
+```
+
+Run the two quickstart commands after installing the package. Open `evaluations/example-report.md` and check how the split separates subjects. Synthetic examples demonstrate the reporting pipeline and cannot establish what an animal meant.
+
 It is the first, deliberately narrow slice of the Animal Communication Intelligence System (ACIS) vision from the shared design conversation. The project starts with domestic dogs, observable context labels, transparent acoustic features, subject-disjoint evaluation, evidence retrieval, threshold-based uncertainty handling, and a human review loop. The same contracts can now route independent baselines for multiple species without pretending that their acoustic spaces are interchangeable.
 
 It does **not** translate animal language, infer private emotions, or generate animal signals. A model prediction is a hypothesis about an observed association. Establishing communicative function requires controlled experiments and independent replication.
