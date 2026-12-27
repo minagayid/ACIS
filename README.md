@@ -4,6 +4,10 @@
 
 ACIS Context Lab is a small, reproducible research scaffold for studying animal vocalizations in context.
 
+![ACIS Context Lab quick reference showing how to check annotated recordings](docs/previews/quick-reference.jpg)
+
+*Quick reference · Save [the interactive guide](docs/previews/guide.html) and open it locally to copy the example. Follow the setup steps below first.*
+
 ## Read a synthetic evaluation
 
 ```mermaid
