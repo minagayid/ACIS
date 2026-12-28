@@ -1,4 +1,4 @@
-"""Is age group predictable from the shape of a dog's bark sequences?
+"""Are subject-level labels predictable from the shape of dog bark sequences?
 
 The canine corpus answers its central question negatively when each bark unit is
 judged on its own acoustics: dog-level accuracy 0.200 against 0.280 for always
@@ -6,7 +6,7 @@ answering the commonest training label. The one strong signal in the same corpus
 is sequence structure - a trigram model reaches perplexity 2.88 against 13.33 for
 a unigram - so this asks whether the label lives there instead.
 
-The unit of prediction is the dog, because age is a property of the animal, not
+The unit of prediction is the dog, because age and breed labels refer to the animal, not
 of a single bark. Each dog is described by statistics of its own symbol sequences
 (symbol frequencies, transitions, lengths), models are trained on some dogs and
 scored on dogs they never saw, and the report carries the things a 25-dog sample
@@ -49,90 +49,95 @@ def unit_features(sequence: list[str], vocabulary: list[str]) -> list[float]:
     return [float(length), distinct, normalised_entropy, repeat_rate] + frequencies
 
 
-def dog_vectors(rows: list[dict]) -> tuple[list[str], list[str], np.ndarray, list[str]]:
-    vocabulary = sorted({symbol for row in rows for symbol in row["transcript"]})
-    by_dog: dict[str, list[list[float]]] = {}
+def subject_sequences(rows: list[dict], task: str = "age_group") -> tuple[list[str], list[str], dict[str, list[list[str]]]]:
+    """Validate one label per subject; no feature vocabulary is fitted here."""
+    if task not in {"age_group", "breed"}:
+        raise ValueError("unsupported subject label task")
+    by_dog: dict[str, list[list[str]]] = {}
     age_of: dict[str, str] = {}
     for row in rows:
-        by_dog.setdefault(row["dog_id"], []).append(unit_features(row["transcript"], vocabulary))
-        age_of[row["dog_id"]] = row["age_group"]
+        dog, age, sequence = row.get("dog_id"), row.get(task), row.get("transcript")
+        if not isinstance(dog, str) or not dog.strip() or not isinstance(age, str) or not age.strip():
+            raise ValueError("missing subject ID or task label")
+        if not isinstance(sequence, list) or any(not isinstance(s, str) or not s.strip() for s in sequence):
+            raise ValueError("invalid sequence")
+        if dog in age_of and age_of[dog] != age:
+            raise ValueError("conflicting task labels for one subject; adjudicate manifest first")
+        age_of[dog] = age
+        by_dog.setdefault(dog, []).append(sequence)
     dogs = sorted(by_dog)
-    vectors = []
-    for dog in dogs:
-        matrix = np.asarray(by_dog[dog], dtype=float)
-        vectors.append(np.concatenate([matrix.mean(axis=0), matrix.std(axis=0)]))
+    if len(dogs) < 2:
+        raise ValueError("need at least two distinct subjects")
+    return dogs, [age_of[dog] for dog in dogs], by_dog
+
+
+def prepare_fold(by_dog: dict, train: list[str], test: list[str]) -> dict:
+    """Fit only on training-subject symbols, then transform both groups."""
+    if not train or not test or len(set(train)) != len(train) or len(set(test)) != len(test):
+        raise ValueError("nonempty unique subject lists required")
+    if set(train) & set(test):
+        raise ValueError("subject overlap between training and holdout")
+    vocabulary = sorted({symbol for dog in train for sequence in by_dog[dog] for symbol in sequence})
+    def transform(dogs):
+        vectors = []
+        for dog in dogs:
+            matrix = np.asarray([unit_features(seq, vocabulary) for seq in by_dog[dog]], dtype=float)
+            vectors.append(np.concatenate([matrix.mean(axis=0), matrix.std(axis=0)]))
+        return np.asarray(vectors)
     names = [f"mean_{name}" for name in ("length", "distinct", "entropy", "repeat")] + [
         f"mean_freq_{symbol}" for symbol in vocabulary
     ] + [f"std_{name}" for name in ("length", "distinct", "entropy", "repeat")] + [
         f"std_freq_{symbol}" for symbol in vocabulary
     ]
-    return dogs, [age_of[dog] for dog in dogs], np.asarray(vectors), names
+    known = set(vocabulary)
+    holdout_symbols = [symbol for dog in test for seq in by_dog[dog] for symbol in seq]
+    return {"train": train, "test": test, "x_train": transform(train), "x_test": transform(test),
+            "feature_names": names, "vocabulary": vocabulary,
+            "heldout_unknown_fraction": (sum(s not in known for s in holdout_symbols) / len(holdout_symbols)
+                                         if holdout_symbols else 0.0)}
 
 
-def cross_validate(x: np.ndarray, labels: list[str], folds: int, *, epochs: int = 200, l2: float = 1e-2) -> dict:
-    """Dog-disjoint folds over dogs, so no animal is scored by a model that saw it."""
+def make_folds(dogs: list[str], by_dog: dict, folds: int) -> list[dict]:
+    if not 2 <= folds <= len(dogs):
+        raise ValueError("fold count must be between two and the number of subjects")
+    # Use actual stable subject IDs (rather than positional aliases).
+    stubs = [type("Unit", (), {"dog_id": dog})() for dog in dogs]
+    buckets = dog_folds(stubs, folds=folds)
+    return [prepare_fold(by_dog, [dog for dog in dogs if dog not in set(test)], test) for test in buckets]
 
-    dogs = [f"dog_{index:03d}" for index in range(len(labels))]
-    unit_type = type("Unit", (), {})
-    buckets = dog_folds([unit_type() for _ in dogs], folds=folds) if False else None
-    # dog_folds reads .dog_id, so build the stubs properly.
-    stubs = []
-    for dog in dogs:
-        stub = unit_type()
-        stub.dog_id = dog
-        stubs.append(stub)
-    hashed = dog_folds(stubs, folds=folds)
-    assignment: dict[str, int] = {}
-    for fold_number, bucket in enumerate(hashed):
-        for dog in bucket:
-            assignment[dog] = fold_number
 
-    predictions: list[str] = []
-    truth: list[str] = []
-    baselines: list[str] = []
-    for fold_number in range(folds):
-        test = [index for index, dog in enumerate(dogs) if assignment[dog] == fold_number]
-        train = [index for index, dog in enumerate(dogs) if assignment[dog] != fold_number]
-        if not test or not train:
-            continue
-        counts = Counter(labels[index] for index in train)
+def score_folds(plans: list[dict], label_of: dict[str, str], *, epochs: int = 200, l2: float = 1e-2,
+                loo: bool = False) -> dict:
+    predictions, truth, baselines, evaluated = [], [], [], []
+    missing_class_count, one_class_folds = 0, 0
+    for fold_number, plan in enumerate(plans):
+        y_train = [label_of[dog] for dog in plan["train"]]
+        counts = Counter(y_train)
         majority = max(counts, key=counts.get)
-        model = SoftmaxRegression(epochs=epochs, learning_rate=0.1, l2=l2, seed=20261225 + fold_number)
-        model.fit(x[train].tolist(), [labels[index] for index in train])
-        probabilities = np.asarray(model.predict_proba(x[test].tolist()), dtype=float)
-        for row, index in enumerate(test):
-            predictions.append(model.labels[int(probabilities[row].argmax())])
-            truth.append(labels[index])
+        if len(counts) == 1:
+            guesses = [majority] * len(plan["test"])
+            one_class_folds += 1
+        else:
+            model = SoftmaxRegression(epochs=epochs, learning_rate=0.1, l2=l2,
+                                      seed=7 if loo else 20261225 + fold_number)
+            model.fit(plan["x_train"].tolist(), y_train)
+            probabilities = np.asarray(model.predict_proba(plan["x_test"].tolist()), dtype=float)
+            guesses = [model.labels[int(row.argmax())] for row in probabilities]
+        for dog, guess in zip(plan["test"], guesses):
+            actual = label_of[dog]
+            missing_class_count += int(actual not in counts)
+            predictions.append(guess)
+            truth.append(actual)
             baselines.append(majority)
-    correct = float(np.mean([a == b for a, b in zip(truth, predictions)])) if truth else 0.0
-    baseline = float(np.mean([a == b for a, b in zip(truth, baselines)])) if truth else 0.0
+            evaluated.append(dog)
+    if sorted(evaluated) != sorted(label_of):
+        raise ValueError("each subject must be evaluated exactly once")
     return {
-        "accuracy": correct,
-        "majority_accuracy": baseline,
-        "n": len(truth),
-        "truth": truth,
-        "predicted": predictions,
-        "baselines": baselines,
-    }
-
-
-def leave_one_out(x: np.ndarray, labels: list[str], *, epochs: int = 200, l2: float = 1e-2) -> dict:
-    correct = 0
-    baseline_correct = 0
-    for index in range(len(labels)):
-        train = [position for position in range(len(labels)) if position != index]
-        counts = Counter(labels[position] for position in train)
-        majority = max(counts, key=counts.get)
-        model = SoftmaxRegression(epochs=epochs, learning_rate=0.1, l2=l2, seed=7)
-        model.fit(x[train].tolist(), [labels[position] for position in train])
-        probabilities = np.asarray(model.predict_proba(x[[index]].tolist()), dtype=float)
-        guess = model.labels[int(probabilities[0].argmax())]
-        correct += int(guess == labels[index])
-        baseline_correct += int(majority == labels[index])
-    return {
-        "accuracy": correct / len(labels),
-        "majority_accuracy": baseline_correct / len(labels),
-        "dogs": len(labels),
+        "accuracy": float(np.mean([a == b for a, b in zip(truth, predictions)])),
+        "majority_accuracy": float(np.mean([a == b for a, b in zip(truth, baselines)])),
+        "n": len(truth), "truth": truth, "predicted": predictions, "baselines": baselines,
+        "subject_ids": evaluated, "heldout_class_absent_from_train": missing_class_count,
+        "single_class_training_folds": one_class_folds,
     }
 
 
@@ -141,13 +146,22 @@ def main() -> int:
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--permutations", type=int, default=2000)
-    parser.add_argument("--output", default="evaluations/age-from-sequences.md")
-    parser.add_argument("--metrics", default="evaluations/age-from-sequences-metrics.json")
+    parser.add_argument("--task", default="age_group", choices=["age_group", "breed"],
+                        help="the per-dog label to predict from its sequence statistics")
+    parser.add_argument("--output")
+    parser.add_argument("--metrics")
     args = parser.parse_args()
+    stem = "age" if args.task == "age_group" else "breed"
+    args.output = args.output or f"evaluations/{stem}-from-sequences.md"
+    args.metrics = args.metrics or f"evaluations/{stem}-from-sequences-metrics.json"
 
     rows = [json.loads(line) for line in Path(args.manifest).open(encoding="utf-8") if line.strip()]
-    dogs, labels, x, names = dog_vectors(rows)
-    observed = cross_validate(x, labels, args.folds)
+    if args.permutations < 1:
+        parser.error('--permutations must be positive')
+    dogs, labels, by_dog = subject_sequences(rows, args.task)
+    label_of = dict(zip(dogs, labels))
+    plans = make_folds(dogs, by_dog, args.folds)
+    observed = score_folds(plans, label_of)
 
     # Interval on the difference, resampling dogs as pairs (model and baseline scored on
     # the same animal), so the interval is about the effect rather than about two accuracies.
@@ -166,18 +180,26 @@ def main() -> int:
     hits = 0
     for _ in range(args.permutations):
         shuffled = list(rng.permutation(labels))
-        result = cross_validate(x, shuffled, args.folds)
+        result = score_folds(plans, dict(zip(dogs, shuffled)))
         if result["accuracy"] >= observed["accuracy"] - 1e-12:
             hits += 1
     p_value = (hits + 1) / (args.permutations + 1)
 
-    loo = leave_one_out(x, labels)
+    loo_plans = [prepare_fold(by_dog, [other for other in dogs if other != dog], [dog]) for dog in dogs]
+    loo = score_folds(loo_plans, label_of, loo=True)
+    loo['dogs'] = loo['n']
+    # Subject IDs are internal coverage checks, not report fields.
+    observed.pop('subject_ids')
+    loo.pop('subject_ids')
     payload = {
         "corpus": "ArlingtonCL2/Canine-Age-Transition-Vocalization-Dataset, CC BY-NC-SA 4.0, fetched not committed",
+        "task": args.task,
         "dogs": len(dogs),
         "units": len(rows),
         "classes": dict(Counter(labels)),
-        "features": len(names),
+        "features": max(len(plan["feature_names"]) for plan in plans),
+        "feature_count_by_fold": [len(plan["feature_names"]) for plan in plans],
+        "fold_protocol": "train-only-vocabulary; actual-subject-hash-v2",
         "folds": args.folds,
         "dog_disjoint": observed,
         "difference": round(observed["accuracy"] - observed["majority_accuracy"], 4),
@@ -185,7 +207,8 @@ def main() -> int:
         "permutation_p_value": round(p_value, 4),
         "permutations": args.permutations,
         "leave_one_dog_out": loo,
-        "feature_names": names,
+        "feature_names_by_fold": [plan["feature_names"] for plan in plans],
+        "heldout_unknown_fraction_by_fold": [plan["heldout_unknown_fraction"] for plan in plans],
     }
     Path(args.metrics).parent.mkdir(parents=True, exist_ok=True)
     Path(args.metrics).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -217,26 +240,29 @@ def render(payload: dict) -> str:
         )
     else:
         first = (
-            f"**No reliable gain over the baseline.** Five dog-disjoint folds give {cv['accuracy']:.3f} "
+            f"**No reliable gain over the baseline.** {payload['folds']} dog-disjoint folds give {cv['accuracy']:.3f} "
             f"against {cv['majority_accuracy']:.3f} for the majority label on {cv['n']} dogs, a "
-            f"difference of {gain:+.3f} whose 95% interval ({interval[0]:+.3f} to {interval[1]:+.3f}) "
-            f"includes zero, with a permutation p of {p_value:.3f}, and leave-one-dog-out turns it "
-            f"negative ({loo['accuracy']:.3f} against {loo['majority_accuracy']:.3f})."
+            f"difference of {gain:+.3f}; 95% interval {interval[0]:+.3f} to {interval[1]:+.3f}, "
+            f"permutation p {p_value:.3f}, and leave-one-dog-out "
+            f"{loo['accuracy']:.3f} against {loo['majority_accuracy']:.3f}."
         )
     lines = [
-        "# Age group from bark-sequence statistics, dog-disjoint",
+        f"# {payload['task'].replace('_', ' ').capitalize()} from bark-sequence statistics, dog-disjoint",
         "",
         first,
         "",
         f"Corpus: {payload['corpus']}. {payload['dogs']} dogs, {payload['units']} bark units, "
-        f"{payload['features']} per-dog sequence statistics. Split: {payload['folds']} dog-disjoint "
-        "folds, so no animal is scored by a model that saw it.",
+        f"up to {payload['features']} per-dog sequence statistics. Split: {payload['folds']} dog-disjoint "
+        "folds, with vocabulary fitted on training subjects only. Actual subject IDs determine folds; "
+        "results are not directly comparable to older globally fitted positional splits.",
+        f"Held-out subjects whose class was absent in training: {cv['heldout_class_absent_from_train']}. "
+        f"Single-class training folds use the majority baseline: {cv['single_class_training_folds']}.",
         "",
         "## The numbers",
         "",
         "| Measure | Value |",
         "| --- | ---: |",
-        f"| dog-level accuracy (5-fold, dog-disjoint) | {cv['accuracy']:.3f} |",
+        f"| dog-level accuracy ({payload['folds']}-fold, dog-disjoint) | {cv['accuracy']:.3f} |",
         f"| majority baseline, same folds | {cv['majority_accuracy']:.3f} |",
         f"| difference | {gain:+.3f} |",
         f"| 95% interval on that difference, resampling dogs | {payload['difference_interval_over_dogs'][0]:+.3f} to {payload['difference_interval_over_dogs'][1]:+.3f} |",
@@ -247,9 +273,12 @@ def render(payload: dict) -> str:
         "",
         "There are "
         + ", ".join(f"{count} {name}" for name, count in sorted(payload["classes"].items(), key=lambda item: -item[1]))
-        + " dogs. Two classes hold three animals between them, so a fold can train without ever seeing "
-        "a juvenile or a puppy, and no model can be asked to predict a class it never saw. That is a "
-        "limit of the corpus, not of the method, and it caps what any dog-level result here can mean.",
+        + " dogs. The largest class contains "
+        + f"{max(payload['classes'].values())} of {payload['dogs']} animals. "
+        + f"The model scores {round(cv['accuracy'] * cv['n'])} of {cv['n']} dogs, versus "
+        + f"{round(cv['majority_accuracy'] * cv['n'])} for the same-fold baseline. "
+        + "A fold may have no examples of a held-out class. Those subjects remain in the denominator; "
+        "this limits what the result can mean.",
         "",
         "The interval is wide for the same reason: it resamples the dogs that were scored, and there "
         "are only a couple of dozen of them. A p value from this sample can be clean while the effect "
@@ -259,10 +288,8 @@ def render(payload: dict) -> str:
         "## Reading it",
         "",
         (
-            "Sequence structure was the strongest signal in this corpus on the language-model task, "
-            "but it does not carry age group across animals either. With the earlier negative on "
-            "per-bark acoustics, the honest summary is that age is not recoverable across dogs from "
-            "bark audio with the representations tested here, at this sample size."
+            f"This evaluation has not established reliable {payload['task'].replace('_', ' ')} prediction "
+            "across dogs using the tested representations and sample. No language or translation claim."
             if not reliable
             else "The gain survives the interval and the leave-one-dog-out row, so it is worth "
             "building on; the sample is still small enough that a second corpus should confirm it "

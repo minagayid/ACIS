@@ -184,7 +184,15 @@ def _majority(labels: list[str]) -> str:
     return max(counts, key=counts.get)
 
 
-def _summarise(truth: list[str], predicted: list[str], probabilities: "np.ndarray", label_names: list[str], *, threshold: float) -> dict[str, float]:
+def _summarise(
+    truth: list[str],
+    predicted: list[str],
+    probabilities: "np.ndarray",
+    label_names: list[str],
+    *,
+    threshold: float,
+    columns: list[str] | None = None,
+) -> dict[str, float]:
     confidence = probabilities.max(axis=1) if probabilities.size else np.zeros(len(truth))
     abstained = confidence < threshold
     kept = ~abstained
@@ -197,7 +205,12 @@ def _summarise(truth: list[str], predicted: list[str], probabilities: "np.ndarra
         "selective_accuracy": float(np.mean([a == b for a, b, keep in zip(truth, predicted, kept) if keep])) if kept.any() else 0.0,
     }
     if probabilities.size:
-        rows = [{label: float(probabilities[index, column]) for column, label in enumerate(label_names)} for index in range(len(truth))]
+        # A fold whose training dogs miss a class produces fewer probability columns
+        # than there are labels; the column names come from the model, not the corpus,
+        # or the Brier rows misalign and the call raises. Same fault as the one fixed
+        # in the multispecies evaluator.
+        names = columns if columns is not None else label_names
+        rows = [{label: float(probabilities[index, column]) for column, label in enumerate(names)} for index in range(len(truth))]
         metrics["brier_score"] = brier_score(truth, rows)
     else:
         metrics["brier_score"] = 0.0
@@ -211,7 +224,14 @@ def _summarise(truth: list[str], predicted: list[str], probabilities: "np.ndarra
     return {key: (round(value, 6) if isinstance(value, float) else value) for key, value in metrics.items()}
 
 
-def _dog_level(units: list[CanineUnit], truth: list[str], probabilities: "np.ndarray", label_names: list[str]) -> dict[str, float]:
+def _dog_level(
+    units: list[CanineUnit],
+    truth: list[str],
+    probabilities: "np.ndarray",
+    label_names: list[str],
+    *,
+    columns: list[str] | None = None,
+) -> dict[str, float]:
     """Aggregate unit probabilities per dog, then score the dog once.
 
     Age group is a property of the dog, not of a single bark, so this is the
@@ -220,6 +240,7 @@ def _dog_level(units: list[CanineUnit], truth: list[str], probabilities: "np.nda
 
     if not probabilities.size:
         return {"dog_level_accuracy": 0.0, "dog_level_macro_f1": 0.0, "dogs_evaluated": 0.0}
+    names = columns if columns is not None else label_names
     grouped: dict[str, list[int]] = {}
     for index, unit in enumerate(units):
         grouped.setdefault(unit.dog_id, []).append(index)
@@ -227,7 +248,7 @@ def _dog_level(units: list[CanineUnit], truth: list[str], probabilities: "np.nda
     dog_predicted: list[str] = []
     for dog, indices in grouped.items():
         averaged = probabilities[indices].mean(axis=0)
-        dog_predicted.append(label_names[int(averaged.argmax())])
+        dog_predicted.append(names[int(averaged.argmax())])
         dog_truth.append(truth[indices[0]])
     return {
         "dog_level_accuracy": float(np.mean([a == b for a, b in zip(dog_truth, dog_predicted)])),
@@ -296,8 +317,11 @@ def evaluate_classification(
             model.fit(train_x.tolist(), train_truth)
             probabilities = model.predict_proba(test_x.tolist())
             predicted = [model.labels[int(index)] for index in probabilities.argmax(axis=1)]
-            summary = _summarise(test_truth, predicted, probabilities, label_names, threshold=abstention_threshold)
-            summary.update(_dog_level(test_set.units, test_truth, probabilities, label_names))
+            summary = _summarise(
+                test_truth, predicted, probabilities, label_names,
+                threshold=abstention_threshold, columns=list(model.labels),
+            )
+            summary.update(_dog_level(test_set.units, test_truth, probabilities, label_names, columns=list(model.labels)))
             per_model[spec.name].append(summary)
             fold_entry[spec.name] = {
                 "macro_f1": summary["macro_f1"],

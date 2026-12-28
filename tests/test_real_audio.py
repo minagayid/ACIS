@@ -238,3 +238,43 @@ class IdentityControlTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             evaluate_identity_control(self._dataset(dsp_width=0, embedding_width=0))
+
+
+class FoldMissingAClassTest(unittest.TestCase):
+    """A fold whose training dogs miss a label must still score, not raise."""
+
+    @unittest.skipUnless(HAVE_NUMPY, "needs numpy")
+    def test_summary_uses_the_models_columns(self):
+        from acis.evaluation.real_audio import _summarise
+
+        probabilities = np.asarray([[0.7, 0.3], [0.2, 0.8]])
+        summary = _summarise(
+            ["husky", "labrador"],
+            ["husky", "labrador"],
+            probabilities,
+            ["chihuahua", "husky", "labrador"],
+            threshold=0.5,
+            columns=["husky", "labrador"],
+        )
+        self.assertEqual(summary["accuracy"], 1.0)
+        self.assertIn("brier_score", summary)
+
+    @unittest.skipUnless(HAVE_NUMPY, "needs numpy")
+    def test_dog_level_uses_the_models_columns(self):
+        from acis.evaluation.real_audio import _dog_level
+
+        unit_type = type("Unit", (), {})
+        units = []
+        for dog, label in (("dog_a", "husky"), ("dog_b", "labrador")):
+            unit = unit_type()
+            unit.dog_id = dog
+            units.append(unit)
+        probabilities = np.asarray([[0.9, 0.1], [0.1, 0.9]])
+        summary = _dog_level(
+            units,
+            ["husky", "labrador"],
+            probabilities,
+            ["chihuahua", "husky", "labrador"],
+            columns=["husky", "labrador"],
+        )
+        self.assertEqual(summary["dog_level_accuracy"], 1.0)
