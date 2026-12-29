@@ -241,11 +241,26 @@ def render_lm_report(payload: dict[str, object], style: dict[str, object] | None
                 f"({aggregate['transformer_perplexity']:.3f} against {best_count:.3f}), and it wins in "
                 f"{wins} of {len(payload['per_fold'])} folds. The dog-level bootstrap intervals of the two "
                 "models overlap because they are built from the same few animals, so the per-fold ordering "
-                "is the stronger half of that evidence; a paired interval over dogs is still owed and is "
-                "not claimed here."
+                "and the paired interval over dogs below are the stronger half of that evidence."
             )
     else:
         transformer_section = "Not run: pass `--transformer` to add the model to this comparison."
+
+    paired = payload.get("paired_difference")
+    if paired and transformer:
+        low, high = paired["difference_95_interval"]
+        paired_section = (
+            f"Paired over dogs, last fold, produced by `scripts/lm_paired.py`: both models refitted on the "
+            f"same training dogs, each of the {paired['dogs']} held-out dogs scored separately, then "
+            f"{paired['resamples']} resamples of whole dogs. The {paired['models']['ngram_order']}-gram scores "
+            f"{paired['point']['ngram']:.3f} and the transformer {paired['point']['transformer']:.3f}, a "
+            f"difference of {paired['point']['difference']:.3f} with a 95% interval of {low:.3f} to "
+            f"{high:.3f}; {paired['resamples_favouring_transformer']} of {paired['resamples']} resamples "
+            "favour the transformer. This is the interval the per-model table cannot give, and it does not "
+            "include zero."
+        )
+    else:
+        paired_section = "Not measured in this run."
 
     if style:
         style_section = (
@@ -290,6 +305,10 @@ The same models, scored on held-out sequences whose token order has been permute
 ## The transformer
 
 {transformer_section}
+
+## Paired difference over dogs
+
+{paired_section}
 
 ## Identity from sequence shape
 

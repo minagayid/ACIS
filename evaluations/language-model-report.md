@@ -48,7 +48,11 @@ The transformer is a decoder-only model trained from scratch on the training dog
 
 Its shuffled control is the same model fitted on the same training dogs and scored on held-out sequences whose order has been permuted token by token. If the transformer only learnt which symbols occur, the two columns would meet.
 
-Against the strongest count-based model it is 7.0% lower on average (2.613 against 2.809), and it wins in 5 of 5 folds. The dog-level bootstrap intervals of the two models overlap because they are built from the same few animals, so the per-fold ordering is the stronger half of that evidence; a paired interval over dogs is still owed and is not claimed here.
+Against the strongest count-based model it is 7.0% lower on average (2.613 against 2.809), and it wins in 5 of 5 folds. The dog-level bootstrap intervals of the two models overlap because they are built from the same few animals, so the per-fold ordering and the paired interval over dogs below are the stronger half of that evidence.
+
+## Paired difference over dogs
+
+Paired over dogs, last fold, produced by `scripts/lm_paired.py`: both models refitted on the same training dogs, each of the 10 held-out dogs scored separately, then 400 resamples of whole dogs. The 5-gram scores 2.815 and the transformer 2.583, a difference of 0.232 with a 95% interval of 0.165 to 0.328; 400 of 400 resamples favour the transformer. This is the interval the per-model table cannot give, and it does not include zero.
 
 ## Identity from sequence shape
 
