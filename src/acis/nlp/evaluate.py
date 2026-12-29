@@ -30,6 +30,8 @@ def evaluate_transcript_lm(
     order: int = 3,
     epochs: int = 30,
     seed: int = 20261222,
+    long_order: int = 0,
+    transformer: dict[str, object] | None = None,
 ) -> dict[str, object]:
     sequences = [list(unit.transcript) for unit in units]
     statistics = corpus_statistics(sequences)
@@ -50,24 +52,42 @@ def evaluate_transcript_lm(
         split = max(1, int(len(train_sequences) * 0.8))
         interpolated = InterpolatedLanguageModel().fit(train_sequences[:split], train_sequences[split:])
         shuffled_sequences = [shuffled(sequence, seed=seed + fold_number + index) for index, sequence in enumerate(test_sequences)]
-        per_fold.append(
-            {
-                "fold": float(fold_number),
-                "train_units": float(len(train_sequences)),
-                "test_units": float(len(test_sequences)),
-                "held_out_dogs": float(len(held_out)),
-                "unigram_perplexity": unigram.perplexity(test_sequences),
-                "ngram_perplexity": trigram.perplexity(test_sequences),
-                "neural_perplexity": neural.perplexity(test_sequences),
-                "interpolated_perplexity": interpolated.perplexity(test_sequences),
-                "ngram_perplexity_shuffled": trigram.perplexity(shuffled_sequences),
-                "neural_perplexity_shuffled": neural.perplexity(shuffled_sequences),
-                "unigram_perplexity_shuffled": unigram.perplexity(shuffled_sequences),
-            }
-        )
+        row: dict[str, float] = {
+            "fold": float(fold_number),
+            "train_units": float(len(train_sequences)),
+            "test_units": float(len(test_sequences)),
+            "held_out_dogs": float(len(held_out)),
+            "unigram_perplexity": unigram.perplexity(test_sequences),
+            "ngram_perplexity": trigram.perplexity(test_sequences),
+            "neural_perplexity": neural.perplexity(test_sequences),
+            "interpolated_perplexity": interpolated.perplexity(test_sequences),
+            "ngram_perplexity_shuffled": trigram.perplexity(shuffled_sequences),
+            "neural_perplexity_shuffled": neural.perplexity(shuffled_sequences),
+            "unigram_perplexity_shuffled": unigram.perplexity(shuffled_sequences),
+        }
+        # The longest n-gram the corpus can support is the strongest count-based
+        # reference; it is fitted and scored on the same split as everything else.
+        if long_order and long_order != order:
+            longest = NGramLanguageModel(order=long_order, smoothing=0.1).fit(train_sequences)
+            row["long_ngram_perplexity"] = longest.perplexity(test_sequences)
+            row["long_ngram_perplexity_shuffled"] = longest.perplexity(shuffled_sequences)
+        # The transformer is the model the count-based rows exist to be compared
+        # against: same split, same token stream, same shuffled control.
+        if transformer is not None:
+            from acis.nlp.transformer import TransformerLanguageModel
 
-    def mean(key: str) -> float:
-        return round(float(np.mean([row[key] for row in per_fold])), 4)
+            options = {key: value for key, value in transformer.items() if value is not None}
+            attention_model = TransformerLanguageModel(seed=seed + fold_number, **options).fit(train_sequences)
+            row["transformer_perplexity"] = attention_model.perplexity(test_sequences)
+            row["transformer_perplexity_shuffled"] = attention_model.perplexity(shuffled_sequences)
+            row["transformer_trained_tokens"] = float(attention_model._trained_tokens)
+        per_fold.append(row)
+
+    def mean(key: str) -> float | None:
+        values = [row[key] for row in per_fold if key in row]
+        if not values:
+            return None
+        return round(float(np.mean(values)), 4)
 
     # Bootstrap over held-out dogs for the final fold's models, so the intervals
     # reflect how few animals there are rather than how many tokens.
@@ -77,11 +97,18 @@ def evaluate_transcript_lm(
         if unit.dog_id in last_held and sequences[index]:
             groups.setdefault(unit.dog_id, []).append(sequences[index])
     train_for_bootstrap = [sequences[i] for i, unit in enumerate(units) if unit.dog_id not in last_held]
-    bootstrap_models = {
+    bootstrap_models: dict[str, object] = {
         "unigram": NGramLanguageModel(order=1).fit(train_for_bootstrap),
         "ngram": NGramLanguageModel(order=order).fit(train_for_bootstrap),
         "interpolated": InterpolatedLanguageModel().fit(train_for_bootstrap),
     }
+    if long_order and long_order != order:
+        bootstrap_models["long_ngram"] = NGramLanguageModel(order=long_order).fit(train_for_bootstrap)
+    if transformer is not None:
+        from acis.nlp.transformer import TransformerLanguageModel
+
+        options = {key: value for key, value in transformer.items() if value is not None}
+        bootstrap_models["transformer"] = TransformerLanguageModel(seed=seed, **options).fit(train_for_bootstrap)
     intervals = bootstrap_perplexity(bootstrap_models, groups, seed=seed)
 
     return {
@@ -97,6 +124,8 @@ def evaluate_transcript_lm(
         "distinct_trigrams": statistics.distinct_trigrams,
         "top_tokens": statistics.top_tokens,
         "bootstrap_over_dogs": intervals,
+        "long_order": long_order,
+        "transformer": transformer,
         "aggregate": {
             "interpolated_perplexity": mean("interpolated_perplexity"),
             "unigram_perplexity": mean("unigram_perplexity"),
@@ -105,6 +134,10 @@ def evaluate_transcript_lm(
             "unigram_perplexity_shuffled": mean("unigram_perplexity_shuffled"),
             "ngram_perplexity_shuffled": mean("ngram_perplexity_shuffled"),
             "neural_perplexity_shuffled": mean("neural_perplexity_shuffled"),
+            "long_ngram_perplexity": mean("long_ngram_perplexity"),
+            "long_ngram_perplexity_shuffled": mean("long_ngram_perplexity_shuffled"),
+            "transformer_perplexity": mean("transformer_perplexity"),
+            "transformer_perplexity_shuffled": mean("transformer_perplexity_shuffled"),
         },
         "per_fold": [
             {key: (round(value, 4) if isinstance(value, float) else value) for key, value in row.items()}
@@ -115,23 +148,105 @@ def evaluate_transcript_lm(
 
 def render_lm_report(payload: dict[str, object], style: dict[str, object] | None = None) -> str:
     aggregate = payload["aggregate"]
-    folds = "\n".join(
-        "| {fold:.0f} | {train_units:.0f} | {test_units:.0f} | {unigram_perplexity:.2f} | {ngram_perplexity:.2f} | {neural_perplexity:.2f} | {ngram_perplexity_shuffled:.2f} |".format(**row)
-        for row in payload["per_fold"]
-    )
+    order = payload["order"]
+    long_order = payload.get("long_order") or 0
+    transformer = payload.get("transformer")
+
+    def number(key: str, template: str = "{:.3f}") -> str:
+        value = aggregate.get(key)
+        return "not run" if value is None else template.format(value)
+
+    rows = [
+        ("Unigram (order ignored)", number("unigram_perplexity")),
+        (f"{order}-gram", number("ngram_perplexity")),
+        ("Interpolated unigram + bigram + trigram (weights fit on training dogs)", number("interpolated_perplexity")),
+        ("Neural MLP", number("neural_perplexity")),
+    ]
+    if aggregate.get("long_ngram_perplexity") is not None:
+        rows.append((f"{long_order}-gram", number("long_ngram_perplexity")))
+    if transformer:
+        rows.append(
+            (
+                "Transformer ({layers} layers, {embedding_dim}-d, context {context}, {epochs} epochs per fold)".format(**transformer),
+                number("transformer_perplexity"),
+            )
+        )
+    model_table = "\n".join(f"| {name} | {value} |" for name, value in rows)
+
+    control_rows = [(f"{order}-gram, order shuffled", number("ngram_perplexity_shuffled")),
+                    ("Neural MLP, order shuffled", number("neural_perplexity_shuffled"))]
+    if aggregate.get("long_ngram_perplexity_shuffled") is not None:
+        control_rows.append((f"{long_order}-gram, order shuffled", number("long_ngram_perplexity_shuffled")))
+    if transformer:
+        control_rows.append(("Transformer, order shuffled", number("transformer_perplexity_shuffled")))
+    control_table = "\n".join(f"| {name} | {value} |" for name, value in control_rows)
+
+    fold_columns = [("Unigram", "unigram_perplexity"), (f"{order}-gram", "ngram_perplexity"), ("Neural", "neural_perplexity")]
+    if aggregate.get("long_ngram_perplexity") is not None:
+        fold_columns.append((f"{long_order}-gram", "long_ngram_perplexity"))
+    if transformer:
+        fold_columns.append(("Transformer", "transformer_perplexity"))
+        fold_columns.append(("Transformer (shuffled)", "transformer_perplexity_shuffled"))
+    header = "| Fold | Train units | Test units | " + " | ".join(name for name, _ in fold_columns) + " |"
+    divider = "| ---: | ---: | ---: | " + " | ".join("---:" for _ in fold_columns) + " |"
+    fold_lines = []
+    for row in payload["per_fold"]:
+        cells = [f"{row['fold']:.0f}", f"{row['train_units']:.0f}", f"{row['test_units']:.0f}"]
+        for _, key in fold_columns:
+            value = row.get(key)
+            cells.append("not run" if value is None else f"{value:.2f}")
+        fold_lines.append("| " + " | ".join(cells) + " |")
+    folds = "\n".join(fold_lines)
+
     bootstrap = payload.get("bootstrap_over_dogs", {})
     if bootstrap:
         bootstrap_section = (
             "Perplexity with a 95% interval from resampling whole held-out dogs, so the interval "
-            "reflects how few animals there are rather than how many tokens.\n\n"
+            "reflects how few animals there are rather than how many tokens. The models in this "
+            "table are refitted once on the training dogs of the last fold.\n\n"
             "| Model | Mean | 95% interval |\n| --- | ---: | --- |\n"
             + "\n".join(
-                f"| {name} | {values['mean']:.2f} | {values['low']:.2f} - {values['high']:.2f} |"
+                f"| {name.replace('_', ' ')} | {values['mean']:.2f} | {values['low']:.2f} - {values['high']:.2f} |"
                 for name, values in bootstrap.items()
             )
         )
     else:
         bootstrap_section = "Not measured in this run."
+
+    if transformer:
+        transformer_section = (
+            "The transformer is a decoder-only model trained from scratch on the training dogs of each "
+            "fold: {layers} layers, {embedding_dim}-d, {heads} attention heads, context of {context} "
+            "tokens, {epochs} epochs, learned positions, tied output projection, no dropout. It is the "
+            "same token stream as the n-gram rows - a sequence is `[BOS] + tokens + [EOS]` and the BOS is "
+            "context only - and a sequence longer than the context is cut into non-overlapping blocks, so "
+            "every token is predicted exactly once. Perplexity is therefore the same quantity for every "
+            "row in the table, which is the only way the comparison means anything.\n\n"
+            "Its shuffled control is the same model fitted on the same training dogs and scored on "
+            "held-out sequences whose order has been permuted token by token. If the transformer only "
+            "learnt which symbols occur, the two columns would meet."
+        ).format(**transformer)
+        best_count = aggregate.get("long_ngram_perplexity") or aggregate.get("ngram_perplexity")
+        if best_count and aggregate.get("transformer_perplexity"):
+            gain = 100.0 * (1.0 - aggregate["transformer_perplexity"] / best_count)
+            wins = sum(
+                1
+                for row in payload["per_fold"]
+                if row.get("transformer_perplexity") is not None
+                and row.get("long_ngram_perplexity") is not None
+                and row["transformer_perplexity"] < row["long_ngram_perplexity"]
+            )
+            transformer_section += (
+                f"\n\nAgainst the strongest count-based model it is {gain:.1f}% lower on average "
+                f"({aggregate['transformer_perplexity']:.3f} against {best_count:.3f}), and it wins in "
+                f"{wins} of {len(payload['per_fold'])} folds. The dog-level bootstrap intervals of the two "
+                "models overlap because they are built from the same few animals, so the per-fold ordering "
+                "is the stronger half of that evidence; a paired interval over dogs is still owed and is "
+                "not claimed here."
+            )
+    else:
+        transformer_section = "Not run: pass `--transformer` to add the model to this comparison."
+
     if style:
         style_section = (
             "Closed-set identification: every dog keeps a language model of its own sequences, each dog's "
@@ -143,6 +258,7 @@ def render_lm_report(payload: dict[str, object], style: dict[str, object] | None
         )
     else:
         style_section = "Not measured in this run."
+
     return f"""# Bark-unit transcript language models
 
 Corpus: {payload['units']} bark units, {payload['tokens']} tokens, vocabulary of {payload['vocabulary']} elemental symbols.
@@ -157,16 +273,23 @@ Perplexity measures how predictable the symbol sequence is. It says nothing abou
 
 | Model | Held-out perplexity |
 | --- | ---: |
-| Unigram (order ignored) | {aggregate['unigram_perplexity']:.3f} |
-| {payload['order']}-gram | {aggregate['ngram_perplexity']:.3f} |
-| Interpolated unigram + bigram + trigram (weights fit on training dogs) | {aggregate.get('interpolated_perplexity', 0):.3f} |
-| Neural MLP | {aggregate['neural_perplexity']:.3f} |
-| {payload['order']}-gram, order shuffled | {aggregate['ngram_perplexity_shuffled']:.3f} |
-| Neural MLP, order shuffled | {aggregate['neural_perplexity_shuffled']:.3f} |
+{model_table}
+
+## Order-shuffled controls
+
+The same models, scored on held-out sequences whose token order has been permuted. A model that scores the same on shuffled input is learning which symbols occur, not in what order.
+
+| Model | Held-out perplexity |
+| --- | ---: |
+{control_table}
 
 ## Bootstrap over dogs
 
 {bootstrap_section}
+
+## The transformer
+
+{transformer_section}
 
 ## Identity from sequence shape
 
@@ -174,8 +297,8 @@ Perplexity measures how predictable the symbol sequence is. It says nothing abou
 
 ## Per fold
 
-| Fold | Train units | Test units | Unigram | {payload['order']}-gram | Neural | {payload['order']}-gram (shuffled) |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+{header}
+{divider}
 {folds}
 
 ## Reading the numbers

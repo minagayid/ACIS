@@ -347,7 +347,24 @@ def command_lm(args: argparse.Namespace) -> int:
     from acis.nlp.evaluate import evaluate_style_identification, evaluate_transcript_lm, render_lm_report
 
     units = read_manifest(args.manifest)
-    payload = evaluate_transcript_lm(units, folds=args.folds, order=args.order, epochs=args.epochs)
+    transformer = None
+    if args.transformer:
+        transformer = {
+            "epochs": args.transformer_epochs,
+            "context": args.transformer_context,
+            "embedding_dim": args.transformer_dim,
+            "layers": args.transformer_layers,
+            "heads": args.transformer_heads,
+            "batch_size": args.transformer_batch_size,
+        }
+    payload = evaluate_transcript_lm(
+        units,
+        folds=args.folds,
+        order=args.order,
+        epochs=args.epochs,
+        long_order=args.long_order,
+        transformer=transformer,
+    )
     style = evaluate_style_identification(units, folds=args.folds, order=2) if args.style else None
     write_report(args.output, render_lm_report(payload, style))
     Path(args.metrics_output).parent.mkdir(parents=True, exist_ok=True)
@@ -535,6 +552,14 @@ def build_parser() -> argparse.ArgumentParser:
     lm.add_argument("--folds", type=int, default=5)
     lm.add_argument("--order", type=int, default=3)
     lm.add_argument("--epochs", type=int, default=30)
+    lm.add_argument("--long-order", type=int, default=5, help="longest count-based n-gram to fit; 0 disables it")
+    lm.add_argument("--transformer", action="store_true", help="also fit the transformer language model (needs torch)")
+    lm.add_argument("--transformer-epochs", type=int, default=3)
+    lm.add_argument("--transformer-context", type=int, default=64)
+    lm.add_argument("--transformer-dim", type=int, default=128)
+    lm.add_argument("--transformer-layers", type=int, default=2)
+    lm.add_argument("--transformer-heads", type=int, default=4)
+    lm.add_argument("--transformer-batch-size", type=int, default=64)
     lm.add_argument("--no-style", dest="style", action="store_false", help="skip the closed-set identity test")
     lm.set_defaults(style=True)
     lm.set_defaults(handler=command_lm)

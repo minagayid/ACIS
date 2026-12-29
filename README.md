@@ -32,7 +32,8 @@ It does **not** translate animal language, infer private emotions, or generate a
 - Deterministic acoustic feature extraction measured from real WAV audio.
 - Pretrained YAMNet (AudioSet) embeddings and concept scores behind a small interface.
 - A real-corpus track: dog-disjoint evaluation on 13k bark units from a public dataset.
-- Language models over symbolic bark-unit transcripts, with an order-shuffled control.
+- Language models over symbolic bark-unit transcripts - n-grams, a numpy MLP, and an optional
+  transformer (`pip install '.[lm]'`) - each with an order-shuffled control.
 - Animal/session/site-aware splits to reduce leakage.
 - A transparent nearest-centroid baseline with threshold-based abstention.
 - Nearest-example retrieval so predictions are inspectable.
