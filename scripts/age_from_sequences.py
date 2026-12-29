@@ -20,6 +20,7 @@ dogs, a permutation test, and leave-one-dog-out.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 from collections import Counter
@@ -55,12 +56,24 @@ def subject_sequences(rows: list[dict], task: str = "age_group") -> tuple[list[s
         raise ValueError("unsupported subject label task")
     by_dog: dict[str, list[list[str]]] = {}
     age_of: dict[str, str] = {}
+    segment_ids: set[str] = set()
     for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("manifest row must be an object")
+        # Full corpus manifests carry segment IDs. Reject reused IDs, but do
+        # not mistake repeated symbols or multiple units of one dog for duplicates.
+        if "segment_id" in row:
+            segment = row["segment_id"]
+            if not isinstance(segment, str) or not segment.strip():
+                raise ValueError("invalid manifest segment ID")
+            if segment.strip() in segment_ids:
+                raise ValueError("duplicate manifest segment ID")
+            segment_ids.add(segment.strip())
         dog, age, sequence = row.get("dog_id"), row.get(task), row.get("transcript")
         if not isinstance(dog, str) or not dog.strip() or not isinstance(age, str) or not age.strip():
             raise ValueError("missing subject ID or task label")
-        if not isinstance(sequence, list) or any(not isinstance(s, str) or not s.strip() for s in sequence):
-            raise ValueError("invalid sequence")
+        if not isinstance(sequence, list) or not sequence or any(not isinstance(s, str) or not s.strip() for s in sequence):
+            raise ValueError("invalid or empty sequence")
         if dog in age_of and age_of[dog] != age:
             raise ValueError("conflicting task labels for one subject; adjudicate manifest first")
         age_of[dog] = age
@@ -144,6 +157,7 @@ def score_folds(plans: list[dict], label_of: dict[str, str], *, epochs: int = 20
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True)
+    parser.add_argument("--corpus-label", help="Optional caller-declared corpus label; this evaluator does not verify provenance or rights")
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--permutations", type=int, default=2000)
     parser.add_argument("--task", default="age_group", choices=["age_group", "breed"],
@@ -155,7 +169,11 @@ def main() -> int:
     args.output = args.output or f"evaluations/{stem}-from-sequences.md"
     args.metrics = args.metrics or f"evaluations/{stem}-from-sequences-metrics.json"
 
-    rows = [json.loads(line) for line in Path(args.manifest).open(encoding="utf-8") if line.strip()]
+    manifest_bytes = Path(args.manifest).read_bytes()
+    rows = [json.loads(line) for line in manifest_bytes.decode("utf-8").splitlines() if line.strip()]
+    corpus_label = args.corpus_label.strip() if args.corpus_label else "Unspecified caller-supplied manifest"
+    if not corpus_label or len(corpus_label) > 250 or any(c in corpus_label for c in "\r\n"):
+        parser.error("--corpus-label must be a nonempty single line of at most 250 characters")
     if args.permutations < 1:
         parser.error('--permutations must be positive')
     dogs, labels, by_dog = subject_sequences(rows, args.task)
@@ -192,7 +210,13 @@ def main() -> int:
     observed.pop('subject_ids')
     loo.pop('subject_ids')
     payload = {
-        "corpus": "ArlingtonCL2/Canine-Age-Transition-Vocalization-Dataset, CC BY-NC-SA 4.0, fetched not committed",
+        "corpus": corpus_label,
+        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        "manifest_bytes": len(manifest_bytes),
+        "segment_id_metadata_complete": all("segment_id" in row for row in rows),
+        "exact_audio_duplicates_verified": False,
+        "corpus_provenance_verified": False,
+        "corpus_reuse_rights_verified": False,
         "task": args.task,
         "dogs": len(dogs),
         "units": len(rows),
@@ -255,6 +279,10 @@ def render(payload: dict) -> str:
         f"up to {payload['features']} per-dog sequence statistics. Split: {payload['folds']} dog-disjoint "
         "folds, with vocabulary fitted on training subjects only. Actual subject IDs determine folds; "
         "results are not directly comparable to older globally fitted positional splits.",
+        f"Manifest SHA-256: `{payload['manifest_sha256']}` ({payload['manifest_bytes']} bytes). "
+        "Corpus identification is caller-declared; provenance and reuse rights are not verified by this evaluator.",
+        f"Segment ID metadata complete: {payload['segment_id_metadata_complete']}. "
+        "Duplicate supplied segment IDs are refused; audio identity and near-duplicates are not verified.",
         f"Held-out subjects whose class was absent in training: {cv['heldout_class_absent_from_train']}. "
         f"Single-class training folds use the majority baseline: {cv['single_class_training_folds']}.",
         "",
