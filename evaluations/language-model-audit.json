@@ -1,0 +1,91 @@
+{
+  "manifest": {
+    "path": "data/canine/manifest.jsonl",
+    "sha256": "906d11618e1fac026183d3cede42577ee2387addb71fe1788c1d569e5ccacca8",
+    "bytes": 10874960,
+    "units": 13431,
+    "dogs": 50,
+    "source": "ArlingtonCL2/Canine-Age-Transition-Vocalization-Dataset",
+    "licence": "CC BY-NC-SA 4.0 (research use)"
+  },
+  "folds": 5,
+  "per_fold": [
+    {
+      "fold": 1,
+      "train_units": 10319,
+      "test_units": 3112,
+      "train_dogs": 40,
+      "test_dogs": 10,
+      "held_out_tokens": 114988,
+      "held_out_eos": 3112,
+      "held_out_tokens_with_eos": 118100,
+      "held_out_oov_tokens": 0,
+      "train_vocabulary": 15,
+      "split_proof": "383774941ccb2c27",
+      "dogs_on_both_sides": 0
+    },
+    {
+      "fold": 2,
+      "train_units": 10445,
+      "test_units": 2986,
+      "train_dogs": 40,
+      "test_dogs": 10,
+      "held_out_tokens": 119322,
+      "held_out_eos": 2986,
+      "held_out_tokens_with_eos": 122308,
+      "held_out_oov_tokens": 0,
+      "train_vocabulary": 15,
+      "split_proof": "8549374dfd992c32",
+      "dogs_on_both_sides": 0
+    },
+    {
+      "fold": 3,
+      "train_units": 10006,
+      "test_units": 3425,
+      "train_dogs": 40,
+      "test_dogs": 10,
+      "held_out_tokens": 141836,
+      "held_out_eos": 3425,
+      "held_out_tokens_with_eos": 145261,
+      "held_out_oov_tokens": 0,
+      "train_vocabulary": 15,
+      "split_proof": "4fa022751ab14e81",
+      "dogs_on_both_sides": 0
+    },
+    {
+      "fold": 4,
+      "train_units": 10775,
+      "test_units": 2656,
+      "train_dogs": 40,
+      "test_dogs": 10,
+      "held_out_tokens": 89536,
+      "held_out_eos": 2656,
+      "held_out_tokens_with_eos": 92192,
+      "held_out_oov_tokens": 0,
+      "train_vocabulary": 15,
+      "split_proof": "5be399e4bdd344bc",
+      "dogs_on_both_sides": 0
+    },
+    {
+      "fold": 5,
+      "train_units": 12179,
+      "test_units": 1252,
+      "train_dogs": 40,
+      "test_dogs": 10,
+      "held_out_tokens": 53102,
+      "held_out_eos": 1252,
+      "held_out_tokens_with_eos": 54354,
+      "held_out_oov_tokens": 0,
+      "train_vocabulary": 15,
+      "split_proof": "217e75da962410fb",
+      "dogs_on_both_sides": 0
+    }
+  ],
+  "totals": {
+    "held_out_tokens_all_folds": 518784,
+    "held_out_eos_all_folds": 13431,
+    "held_out_oov_tokens_all_folds": 0,
+    "corpus_tokens": 518784,
+    "corpus_eos": 13431
+  }
+}

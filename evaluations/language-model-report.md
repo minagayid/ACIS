@@ -32,7 +32,7 @@ The same models, scored on held-out sequences whose token order has been permute
 
 ## Bootstrap over dogs
 
-Perplexity with a 95% interval from resampling whole held-out dogs, so the interval reflects how few animals there are rather than how many tokens. The models in this table are refitted once on the training dogs of the last fold.
+Perplexity with a 95% interval from resampling the held-out dogs of the last fold (10 animals), so the interval reflects how few animals there are rather than how many tokens. The models in this table are refitted once on the training dogs of that fold; the other four folds are not in this interval.
 
 | Model | Mean | 95% interval |
 | --- | ---: | --- |

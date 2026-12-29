@@ -201,9 +201,10 @@ def render_lm_report(payload: dict[str, object], style: dict[str, object] | None
     bootstrap = payload.get("bootstrap_over_dogs", {})
     if bootstrap:
         bootstrap_section = (
-            "Perplexity with a 95% interval from resampling whole held-out dogs, so the interval "
-            "reflects how few animals there are rather than how many tokens. The models in this "
-            "table are refitted once on the training dogs of the last fold.\n\n"
+            "Perplexity with a 95% interval from resampling the held-out dogs of the last fold "
+            f"({payload.get('paired_difference', {}).get('dogs', 'the')} animals), so the interval reflects how "
+            "few animals there are rather than how many tokens. The models in this table are refitted once on "
+            "the training dogs of that fold; the other four folds are not in this interval.\n\n"
             "| Model | Mean | 95% interval |\n| --- | ---: | --- |\n"
             + "\n".join(
                 f"| {name.replace('_', ' ')} | {values['mean']:.2f} | {values['low']:.2f} - {values['high']:.2f} |"
