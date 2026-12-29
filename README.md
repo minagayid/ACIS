@@ -59,11 +59,25 @@ The initial labels are intentionally behavioral and operational:
 
 ## Quick start
 
-Requires Python 3.10 or newer.
+Requires Python 3.10 or newer. Run these commands from the repository root.
+
+Create and activate a virtual environment first (macOS/Linux):
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
+```
+
+On Windows PowerShell, create the environment with `python -m venv .venv`, then use
+`.\.venv\Scripts\Activate.ps1` instead of the `source` command. If your shell blocks
+activation, use `.\.venv\Scripts\python.exe` in place of `python` below; no policy
+change is required. For the multi-line commands below, join each command into a
+single line and omit the trailing backslashes when using PowerShell.
+
+After activation (or using the virtual environment\'s Python directly), install
+the development extra and run the example commands:
+
+```bash
 python -m pip install -e ".[dev]"
 python -m acis.cli validate \
   --recordings data/examples/recordings.jsonl \
