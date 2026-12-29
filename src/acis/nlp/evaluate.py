@@ -251,9 +251,10 @@ def render_lm_report(payload: dict[str, object], style: dict[str, object] | None
     if paired and transformer:
         low, high = paired["difference_95_interval"]
         paired_section = (
-            f"Paired over dogs, last fold, produced by `scripts/lm_paired.py`: both models refitted on the "
-            f"same training dogs, each of the {paired['dogs']} held-out dogs scored separately, then "
-            f"{paired['resamples']} resamples of whole dogs. The {paired['models']['ngram_order']}-gram scores "
+            f"Paired over dogs, produced by `scripts/lm_paired.py`: both models refitted per fold on the same "
+            f"training dogs, each of the {paired['dogs']} held-out dogs across {paired['fold']} folds scored "
+            f"separately, then {paired['resamples']} resamples of whole dogs within each fold and the five "
+            f"fold perplexities averaged. The {paired['models']['ngram_order']}-gram scores "
             f"{paired['point']['ngram']:.3f} and the transformer {paired['point']['transformer']:.3f}, a "
             f"difference of {paired['point']['difference']:.3f} with a 95% interval of {low:.3f} to "
             f"{high:.3f}; {paired['resamples_favouring_transformer']} of {paired['resamples']} resamples "

@@ -41,6 +41,8 @@ def main() -> int:
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--order", type=int, default=5)
     parser.add_argument("--resamples", type=int, default=400)
+    parser.add_argument("--fold", type=int, default=0, help="compute one fold only and cache it; 0 runs every fold")
+    parser.add_argument("--cache-dir", default="/tmp/lm-paired", help="where per-fold scores are cached")
     parser.add_argument("--output", default="evaluations/language-model-paired.json")
     args = parser.parse_args()
 
@@ -48,33 +50,63 @@ def main() -> int:
 
     units = read_manifest(args.manifest)
     sequences = [list(unit.transcript) for unit in units]
-    held_out = set(dog_folds(units, folds=args.folds)[-1])
-    train = [sequences[i] for i, unit in enumerate(units) if unit.dog_id not in held_out]
+    splits = dog_folds(units, folds=args.folds)
+    cache = Path(args.cache_dir)
+    cache.mkdir(parents=True, exist_ok=True)
+    fold_numbers = [args.fold] if args.fold else list(range(1, len(splits) + 1))
+
+    fold_scores: dict[int, dict[str, tuple[float, int, float, int]]] = {}
     by_dog: dict[str, list[list[str]]] = {}
-    for index, unit in enumerate(units):
-        if unit.dog_id in held_out and sequences[index]:
-            by_dog.setdefault(unit.dog_id, []).append(sequences[index])
+    for number in fold_numbers:
+        cached = cache / f"fold{number}.json"
+        if cached.exists():
+            fold_scores[number] = {dog: tuple(values) for dog, values in json.loads(cached.read_text()).items()}
+            continue
+        held_out = set(splits[number - 1])
+        train = [sequences[i] for i, unit in enumerate(units) if unit.dog_id not in held_out]
+        by_dog: dict[str, list[list[str]]] = {}
+        for index, unit in enumerate(units):
+            if unit.dog_id in held_out and sequences[index]:
+                by_dog.setdefault(unit.dog_id, []).append(sequences[index])
+        ngram = NGramLanguageModel(order=args.order, smoothing=0.1).fit(train)
+        transformer = TransformerLanguageModel(epochs=3).fit(train)
+        per_dog: dict[str, tuple[float, int, float, int]] = {}
+        for dog, items in by_dog.items():
+            ngram_scores = [score for sequence in items for score in ngram.log_probabilities(sequence)]
+            per_dog[dog] = (
+                -math.fsum(ngram_scores),  # summed NLL, positive
+                len(ngram_scores),
+                *transformer._nll(items),
+            )
+        cached.write_text(json.dumps(per_dog))
+        fold_scores[number] = per_dog
+        print(f"fold {number}: {len(per_dog)} held-out dogs", flush=True)
 
-    ngram = NGramLanguageModel(order=args.order, smoothing=0.1).fit(train)
-    transformer = TransformerLanguageModel(epochs=3).fit(train)
+    if args.fold:
+        return 0
 
-    per_dog: dict[str, tuple[float, int, float, int]] = {}
-    for dog, items in by_dog.items():
-        ngram_scores = [score for sequence in items for score in ngram.log_probabilities(sequence)]
-        ngram_total = -math.fsum(ngram_scores)  # summed NLL, positive
-        transformer_total, transformer_tokens = transformer._nll(items)
-        per_dog[dog] = (ngram_total, len(ngram_scores), transformer_total, transformer_tokens)
+    per_dog = {}
+    for number, scores in fold_scores.items():
+        for dog, values in scores.items():
+            per_dog[f"{number}:{dog}"] = values
 
     dogs = sorted(per_dog)
     rng = np.random.default_rng(20261222)
     differences: list[float] = []
     ngram_perplexities: list[float] = []
     transformer_perplexities: list[float] = []
+    fold_of = {dog: int(dog.split(":")[0]) for dog in dogs}
     for _ in range(args.resamples):
-        pick = rng.integers(0, len(dogs), len(dogs))
-        rows = [per_dog[dogs[i]] for i in pick]
-        ngram_ppl = perplexity_from(sum(row[0] for row in rows), sum(row[1] for row in rows))
-        transformer_ppl = perplexity_from(sum(row[2] for row in rows), sum(row[3] for row in rows))
+        ngram_per_fold: list[float] = []
+        transformer_per_fold: list[float] = []
+        for number in fold_scores:
+            members = [dog for dog in dogs if fold_of[dog] == number]
+            pick = [members[i] for i in rng.integers(0, len(members), len(members))]
+            rows = [per_dog[dog] for dog in pick]
+            ngram_per_fold.append(perplexity_from(sum(row[0] for row in rows), sum(row[1] for row in rows)))
+            transformer_per_fold.append(perplexity_from(sum(row[2] for row in rows), sum(row[3] for row in rows)))
+        ngram_ppl = float(np.mean(ngram_per_fold))
+        transformer_ppl = float(np.mean(transformer_per_fold))
         ngram_perplexities.append(ngram_ppl)
         transformer_perplexities.append(transformer_ppl)
         differences.append(ngram_ppl - transformer_ppl)
@@ -84,7 +116,13 @@ def main() -> int:
     payload = {
         "fold": args.folds,
         "dogs": len(dogs),
-        "sequences": sum(len(items) for items in by_dog.values()),
+        "dogs_per_fold": {str(number): len(scores) for number, scores in fold_scores.items()},
+        "sequences": sum(
+            1
+            for split in splits
+            for index, unit in enumerate(units)
+            if unit.dog_id in set(split) and sequences[index]
+        ),
         "models": {"ngram_order": args.order, "transformer_epochs": 3},
         "point": {
             "ngram": round(point_ngram, 4),

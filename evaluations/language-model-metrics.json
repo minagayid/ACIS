@@ -195,20 +195,27 @@
     ],
     "paired_difference": {
       "fold": 5,
-      "dogs": 10,
-      "sequences": 1252,
+      "dogs": 50,
+      "dogs_per_fold": {
+        "1": 10,
+        "2": 10,
+        "3": 10,
+        "4": 10,
+        "5": 10
+      },
+      "sequences": 13431,
       "models": {
         "ngram_order": 5,
         "transformer_epochs": 3
       },
       "point": {
-        "ngram": 2.8153,
-        "transformer": 2.5834,
-        "difference": 0.2319
+        "ngram": 2.8096,
+        "transformer": 2.6008,
+        "difference": 0.2088
       },
       "difference_95_interval": [
-        0.1654,
-        0.3275
+        0.1792,
+        0.2419
       ],
       "resamples": 400,
       "resamples_favouring_transformer": 400

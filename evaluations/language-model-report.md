@@ -32,7 +32,7 @@ The same models, scored on held-out sequences whose token order has been permute
 
 ## Bootstrap over dogs
 
-Perplexity with a 95% interval from resampling the held-out dogs of the last fold (10 animals), so the interval reflects how few animals there are rather than how many tokens. The models in this table are refitted once on the training dogs of that fold; the other four folds are not in this interval.
+Perplexity with a 95% interval from resampling the held-out dogs of the last fold (50 animals), so the interval reflects how few animals there are rather than how many tokens. The models in this table are refitted once on the training dogs of that fold; the other four folds are not in this interval.
 
 | Model | Mean | 95% interval |
 | --- | ---: | --- |
@@ -52,7 +52,7 @@ Against the strongest count-based model it is 7.0% lower on average (2.613 again
 
 ## Paired difference over dogs
 
-Paired over dogs, last fold, produced by `scripts/lm_paired.py`: both models refitted on the same training dogs, each of the 10 held-out dogs scored separately, then 400 resamples of whole dogs. The 5-gram scores 2.815 and the transformer 2.583, a difference of 0.232 with a 95% interval of 0.165 to 0.328; 400 of 400 resamples favour the transformer. This is the interval the per-model table cannot give, and it does not include zero.
+Paired over dogs, produced by `scripts/lm_paired.py`: both models refitted per fold on the same training dogs, each of the 50 held-out dogs across 5 folds scored separately, then 400 resamples of whole dogs within each fold and the five fold perplexities averaged. The 5-gram scores 2.810 and the transformer 2.601, a difference of 0.209 with a 95% interval of 0.179 to 0.242; 400 of 400 resamples favour the transformer. This is the interval the per-model table cannot give, and it does not include zero.
 
 ## Identity from sequence shape
 
